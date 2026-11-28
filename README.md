@@ -8,7 +8,7 @@ The skill text is written in Japanese. It works for any kind of project (code, w
 
 ## What is in it
 
-- `skills/kitchen-brigade/SKILL.md` — the method: role types, what files to place, how to hand off work, how to reorganise roles, how to keep agent-to-agent traffic cheap.
+- `skills/kitchen-brigade/SKILL.md` — the method: role types, what files to place, how to hand off work, how to reorganise roles, how to keep agent-to-agent traffic cheap, how to run the roles in a fixed order with a workflow script, and how to have fresh eyes look at the kitchen itself.
 - `skills/kitchen-brigade/templates/` — starting files for the roster, the shared rules, a station definition and a notebook.
 - `skills/kitchen-brigade/scripts/` — small tools, Python standard library only:
   - `notes.py` — notebooks as an index plus one note per topic (`recall`, `show`, `add`, `split`, `stats`). The notes folder opens as an Obsidian vault.
