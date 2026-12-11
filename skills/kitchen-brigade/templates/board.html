@@ -49,7 +49,10 @@ box-shadow:0 1px 0 var(--line),0 8px 18px -12px rgba(60,30,0,.35)}
 .pbar::before{content:"";position:absolute;left:0;right:0;top:7px;height:3px;border-radius:2px;background:var(--line)}
 .pfill{position:absolute;left:0;top:7px;height:3px;border-radius:2px;background:var(--heat);width:0}
 .ptime{font-size:12px;color:var(--mute);white-space:nowrap}
-.score{font-size:13px;color:var(--flame);grid-column:2/4}
+.score{font-size:13px;color:var(--flame)}
+.prow2{grid-column:2/4;display:flex;align-items:center;gap:12px;justify-content:space-between}
+.vol{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.vol input{width:110px;accent-color:var(--heat);height:28px}
 dialog{border:0;padding:0;max-width:96vw;max-height:92vh;background:transparent}
 dialog::backdrop{background:rgba(10,12,14,.8)}
 dialog img{display:block;max-width:96vw;max-height:84vh;object-fit:contain}
@@ -137,6 +140,26 @@ let lastAsks = "";
 const PLAY = '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M4 2l10 6-10 6z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>';
 const player = new Audio();
+let volume = 0.8;
+try { const v = parseFloat(localStorage.getItem("board-volume")); if (v >= 0 && v <= 1) volume = v; } catch (e) {}
+let gain = null;
+function ensureGain() {
+  if (gain) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    gain = ctx.createGain();
+    ctx.createMediaElementSource(player).connect(gain).connect(ctx.destination);
+    gain.gain.value = volume;
+    gain.ctx = ctx;
+  } catch (e) { gain = null; player.volume = volume; }
+}
+function setVolume(v) {
+  volume = v;
+  if (gain) gain.gain.value = v; else player.volume = v;
+  try { localStorage.setItem("board-volume", String(v)); } catch (e) {}
+  for (const r of document.querySelectorAll(".vrange")) if (Number(r.value) !== v) r.value = v;
+}
 player.preload = "none";
 let playingId = "";
 const mmss = t => Number.isFinite(t) ? Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0") : "";
@@ -160,6 +183,8 @@ player.addEventListener("error", () => {
   if (box) box.textContent = "鳴らせません";
 });
 function toggle(id) {
+  ensureGain();
+  if (gain && gain.ctx.state === "suspended") gain.ctx.resume();
   if (playingId !== id) { playingId = id; player.src = "/_blob/" + id; }
   if (player.paused) player.play().catch(() => paintPlayer()); else player.pause();
 }
@@ -179,7 +204,8 @@ function renderAsks() {
     const play = okId(a.audio)
       ? '<div class="play" data-audio="' + a.audio + '"><button class="pbtn" type="button" aria-label="再生">' + PLAY + '</button>'
         + '<div class="pbar" role="slider" aria-label="再生の位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div class="pfill"></div></div><span class="ptime">' + esc(a.duration || "") + "</span>"
-        + (okId(a.score) ? '<a class="score" href="/_blob/' + a.score + '">譜を開く</a>' : "") + "</div>" : "";
+        + '<div class="prow2">' + (okId(a.score) ? '<a class="score" href="/_blob/' + a.score + '">譜を開く</a>' : "<span></span>")
+        + '<label class="vol">音量<input type="range" class="vrange" min="0" max="1" step="0.05" value="' + volume + '" aria-label="音量"></label></div></div>' : "";
     const opts = Array.isArray(a.options) && a.options.length ? '<div class="opts">' + a.options.map(o => esc(o)).join(" ／ ") + "</div>" : "";
     const link = typeof a.link === "string" && a.link.startsWith("https://") ? ' <a href="' + esc(a.link) + '">見る</a>' : "";
     return '<article class="ticket' + (shot ? " has-shot" : "") + '">' + shot + "<h3>" + esc(a.title) + "</h3>"
@@ -235,6 +261,9 @@ const rows = snap => snap.docs.map(d => ({id: d.id, ...d.data()}));
   db.doc("meta/now").onSnapshot(snap => { state.meta = snap.exists ? snap.data() : null; renderMeta(); }, () => {});
 })();
 const tick = setInterval(renderAll, 30000);
+$("asks").addEventListener("input", e => {
+  if (e.target.classList.contains("vrange")) setVolume(Number(e.target.value));
+});
 $("asks").addEventListener("keydown", e => {
   const bar = e.target.closest(".pbar");
   if (!bar || bar.closest(".play").dataset.audio !== playingId || !player.duration) return;
