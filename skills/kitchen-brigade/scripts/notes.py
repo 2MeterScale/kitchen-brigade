@@ -4,6 +4,7 @@
   notes.py show <path|slug> [--lines a-b]            札を読む
   notes.py add <role> --title T --tags a,b [--hook H] < 本文   札を足し、索引に一行足す
   notes.py split <role|--all>                         古い形の MEMORY.md や横のファイルを札にする（何度走らせてもよい）
+  notes.py supersede <role> <slug...>                 札を古い印にする（「役/札」の形でもよい）
   notes.py reindex <role>                             札から索引を作り直す
   notes.py stats                                      起動で読む量と札の量
 """
@@ -226,6 +227,8 @@ def cmd_add(args):
     body = sys.stdin.read().strip()
     if not body:
         raise SystemExit("本文を標準入力から渡してください。")
+    # 古くする札は、書く前に探す（無い名で、新しい札だけ書かれて索引が古いままにならない）。
+    old_paths = [resolve_note(old, args.role) for old in args.supersedes or []]
     d = MEM / args.role / "notes"
     d.mkdir(parents=True, exist_ok=True)
     slug = slugify(args.title, {p.stem for p in d.glob("*.md")})
@@ -233,17 +236,27 @@ def cmd_add(args):
     meta = {"title": args.title, "date": args.date or today(), "tags": [args.role] + [t for t in tags if t != args.role],
             "status": "current", "hook": args.hook or first_line_hook(body)}
     (d / f"{slug}.md").write_text(render_note(meta, body), encoding="utf-8")
-    for old in args.supersedes or []:
-        mark_superseded(args.role, old)
+    for p in old_paths:
+        mark_superseded(p)
     reindex(args.role)
     print(f"書きました: {args.role}/notes/{slug}.md")
     return 0
 
 
-def mark_superseded(role, slug):
-    p = MEM / role / "notes" / f"{slug}.md"
+def mark_superseded(p):
+    """札のファイルを古い印にする。名は `resolve_note` で解く（recall が出す「役/札」の形、.md 付きでもよい）。
+    前は `notes/<名>.md` をそのまま開き、「役/札」の形で落ちた。"""
     meta, body = read_note(p)
     p.write_text(render_note({**meta, "status": "superseded"}, body), encoding="utf-8")
+
+
+def cmd_supersede(args):
+    paths = [resolve_note(ref, args.role) for ref in args.refs]
+    for p in paths:
+        mark_superseded(p)
+    reindex(args.role)
+    print("古い印: " + ", ".join(p.stem for p in paths))
+    return 0
 
 
 def cmd_stats(_):
@@ -295,6 +308,10 @@ def main(argv=None):
     a.add_argument("--date")
     a.add_argument("--supersedes", nargs="*")
     a.set_defaults(fn=cmd_add)
+    su = sub.add_parser("supersede")
+    su.add_argument("role")
+    su.add_argument("refs", nargs="+")
+    su.set_defaults(fn=cmd_supersede)
     sp = sub.add_parser("split")
     sp.add_argument("role", nargs="?")
     sp.add_argument("--all", action="store_true")

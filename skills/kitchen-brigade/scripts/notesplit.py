@@ -65,7 +65,10 @@ def find_date(*texts):
 
 
 def sibling_files(d):
-    return sorted(p for p in d.rglob("*.md") if p.name != "MEMORY.md" and "notes" not in p.relative_to(d).parts)
+    # State that lives beside the notes is not a loose note: the chef's tickets and the pass's board
+    #.
+    keep_dirs, keep_files = {"notes", "tickets"}, {"MEMORY.md", "board.md"}
+    return sorted(p for p in d.rglob("*.md") if p.name not in keep_files and not (keep_dirs & set(p.relative_to(d).parts)))
 
 
 def sibling_base_slug(rel):

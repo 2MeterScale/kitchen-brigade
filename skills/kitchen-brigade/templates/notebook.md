@@ -5,5 +5,5 @@
 - [<題>](notes/<slug>.md) — <一行の見出し>
 
 <!-- 札は notes/<slug>.md。frontmatter: title, date, tags, status(current|superseded), hook。
-     最初に作る札の例: 道具、どこに何があるか、本人の決定でこの持ち場に効く物、はまった所と抜け方、残っている事。
+     最初に作る札の例: 道具、どこに何があるか、依頼主の決定でこの持ち場に効く物、はまった所と抜け方、残っている事。
      この索引は `notes.py add` と `notes.py reindex` が作る。手で足さない。 -->

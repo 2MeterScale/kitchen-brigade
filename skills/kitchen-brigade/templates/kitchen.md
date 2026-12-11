@@ -2,18 +2,18 @@
 
 ## Start here (6 lines)
 1. Read your `MEMORY.md` index only; never all notes.
-2. Before asking or re-deriving: `python3 Tools/kitchen/notes.py recall "<words>" [--role r]`, then `notes.py show <slug> [--lines a-b]`.
-3. Before reading code: `python3 Tools/kitchen/codemap.py find <Name> [--refs]` / `outline <path>` / `where "<words>"`.
+2. Before asking or re-deriving: `python3 tools/brigade/notes.py recall "<words>" [--role r]`, then `notes.py show <slug> [--lines a-b]`.
+3. Before reading code: `python3 tools/brigade/codemap.py find <Name> [--refs]` / `outline <path>` / `where "<words>"`.
 4. Read line ranges (Read offset/limit), not whole files.
 5. Write learnings with `notes.py add <role> --title … --tags … [--supersedes <slug>] < body`. One topic per note. Do not hand-append to `MEMORY.md`.
 6. Narrate in English, tersely. Full report to a file `/tmp/<project>/reports/<job>.md`, five lines back (done?, branch and head, tests, key finding, report path).
 
 ## 何を作っているか
-<目的を三、四行。何ができたら成功で、何が失敗か。本人が一貫して嫌う事>
+<目的を三、四行。何ができたら成功で、何が失敗か。依頼主が一貫して嫌う事>
 
 ## 正本
 - <設計書、原稿、仕様の場所>。仕事に関わる所を、仕事の前に読む。
-- <本人が承認した物の場所>。変えない。
+- <依頼主が承認した物の場所>。変えない。
 - 進みの記録: <場所>（シェフが書く）。
 
 ## 作業の場所
