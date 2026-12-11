@@ -42,8 +42,23 @@ description: Use when work in a project is delegated to subagents more than once
 | 名簿 | `.claude/brigade.md` | 持ち場、受け持ち、状態、候補、組み替えの履歴 |
 | 共通の決まり | `.claude/kitchen.md` | 先頭に「Start here」六行。目的、正本、作業の場所、環境の仕掛け、確かめ、仕事の終わり。**七キロ以下**（全員が毎回読む。経緯と長い説明は `kitchen` 持ち場の札へ） |
 | 定義と帳面 | `.claude/agents/<名>.md` と `.claude/agent-memory/<名>/` | 定義は短く（受け持ち、境、道具の一行）。帳面は下の形 |
+| 板 | artifact（`templates/board.html`）。在りかは名簿の頭に | 持ち場、役、依頼主を待つ物（下の「板」） |
 
 定義の見出し: `name`、`description`（「この種の仕事はいつもこの役へ」）、`model`、`memory: project`、書きかえる持ち場には `isolation: worktree`。共通の事を定義に写さず、「Start here を読む」と指すだけ。
+
+## 板（依頼主がひと目で見る）
+
+依頼主は厨房の中を見られない。どの持ち場に何人居て、いま何をしていて、依頼主の判断を待つ物が何かを、一画面の板にする。携帯で開き、たたまずに読める事。ひな型は `templates/board.html`（Claude の artifact の頁。db で中身を持ち、開いている間は書いたそばから変わる）。
+
+- 作り方: ひな型をそのまま公開し、`{"db":{"rules":[{"path":"","read":"view","write":"owner"}]},"assets":{}}` を宣言する。頁は持ち場の名前を持たない。中身は全部 db。どのプロジェクトにも同じ頁が使える。
+- db の形:
+  - `stations/<id>` `{name, order}` 持ち場
+  - `cooks/<id>` `{station, task, model: haiku|sonnet|opus|fable, state: running|waiting|fault|returned, started, ended, detail, result}` 役一人（id は役の id の頭 8 字）
+  - `asks/<id>` `{title, why, options[], created, state: open|done, link, image, imageCaption, audio, score, duration}` 依頼主を待つ物。見て決める物には絵（`upload_asset` で上げた id を `image` に。札に小さく出て、触ると大きくなる）。聴いて決める物には音（`audio`、譜の PDF は `score`、長さ「2:49」は `duration`）。asset は mp3 を受けないので `ffmpeg -i x.mp3 -vn -c:a aac -b:a 192k -movflags +faststart x.mp4` で mp4 にして上げる
+  - `meta/now` `{updated, chefNote}` 更新の時刻と、シェフのいまの一行
+- **書くのはシェフ。** 役を立てた時（cooks を running で）、戻った時（returned と result を一行）、止めた時（fault）、依頼主に判断を聞いた時（asks を open）、答えが来た時（done）。毎回 `meta/now` も。一回の db_write にまとめる。役には書かせない（役は渡された文しか知らない）。
+- 板の言葉は仕組みの文。短く。task は何をしているかを依頼主の言葉で。役の名前や id は出さない。
+- 一画面に収める。待つ物は新しい順に横に流す札（文は切らずに全部、絵は横に小さく）、持ち場は役一人を一行、戻った物は最後の三つ。空いた持ち場は一行にまとめる。
 
 ## 帳面 = 索引 + 札 + 引く道具（全部読み返さない）
 

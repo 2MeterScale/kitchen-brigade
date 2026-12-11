@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>厨房の板</title>
+<meta name="claude:search" content="A live board of a kitchen of AI agents. The top rail holds the tickets that wait for the owner's decision, under a heat lamp. Below, each station lists its cooks with what they are doing, the model and how long they have been at it, and the last returns. Like a restaurant pass and ticket rail, or a team status board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working kitchen pass. Calm, exact, read in one second from a phone, all on one screen.
+   IDEA: the ticket rail at the pass: what waits for the owner hangs under the heat lamp; the line below shows each station's burners.
+   PICTURE: the steel rail with paper tickets clipped on it, warm lamp light; burners as small blue flames.
+   COLOUR and TYPE: paper white and kitchen ink, steel rail, heat-lamp orange only for "waits for you", gas blue only for "on the fire". Zen Kaku Gothic New.
+   LAYOUT: one screen, no page scroll: rail (tickets scroll sideways), the line as one row per cook, three last returns. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f7,#15181a);--paper:light-dark(#ffffff,#202427);--ink:light-dark(#1c1f22,#eceff0);--mute:light-dark(#69737a,#98a3aa);
+--steel:light-dark(#aab2b7,#4a5257);--line:light-dark(#e3e7e9,#2e3438);--heat:#e2580b;--lamp:light-dark(#fff1e4,#2b211a);--flame:#2563d9;--fault:#c8312b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Zen Kaku Gothic New",system-ui,sans-serif;overflow:hidden;font-feature-settings:"tnum"}
+main{height:100dvh;max-width:960px;margin:0 auto;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 16px max(10px,env(safe-area-inset-bottom))}
+.top{display:flex;align-items:baseline;gap:12px}
+h1{font-size:26px;line-height:1.1;margin:0;font-weight:700}
+.stamp{color:var(--mute);font-size:13px;white-space:nowrap;margin-left:auto}
+.note{margin:2px 0 0;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h2{font-size:15px;margin:0 0 6px;font-weight:700;display:flex;gap:8px;align-items:baseline}
+h2 .n{font-size:13px;color:var(--mute);font-weight:400}
+section{flex:none}
+.pass{margin:10px -16px 0;padding:8px 16px 4px;background:radial-gradient(110% 120% at 50% -30%,var(--lamp),transparent 70%)}
+.rail{position:relative;padding-top:14px}
+.rail::before{content:"";position:absolute;left:-4px;right:-4px;top:2px;height:8px;border-radius:4px;background:linear-gradient(var(--steel),color-mix(in srgb,var(--steel) 60%,#000))}
+.tickets{display:flex;align-items:flex-start;gap:12px;overflow-x:auto;max-height:44vh;scroll-snap-type:x mandatory;padding:0 2px 12px}
+.ticket{flex:0 0 min(88%,360px);max-height:42vh;overflow-y:auto;scroll-snap-align:start;position:relative;background:var(--paper);padding:12px 12px 10px;border-top:3px solid var(--heat);
+box-shadow:0 1px 0 var(--line),0 8px 18px -12px rgba(60,30,0,.35)}
+.ticket::before{content:"";position:absolute;top:-12px;left:50%;width:12px;height:13px;margin-left:-6px;border-radius:2px;background:var(--steel)}
+.ticket h3{margin:0 0 2px;font-size:15px;line-height:1.35}
+.ticket p{margin:0;font-size:13px}
+.ticket.has-shot{display:grid;grid-template-columns:84px minmax(0,1fr);gap:0 10px}
+.ticket .shot{grid-row:1/6;align-self:start;width:84px;height:84px;padding:0;border:0;background:none;cursor:zoom-in}
+.ticket .shot img{display:block;width:84px;height:84px;object-fit:cover;border-radius:3px}
+.ticket .shot:focus-visible{outline:2px solid var(--flame);outline-offset:2px}
+.play{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:4px 10px;margin:8px 0 4px;grid-column:1/-1}
+.pbtn{width:40px;height:40px;border-radius:50%;border:0;background:var(--heat);color:#fff;display:grid;place-items:center;cursor:pointer}
+.pbtn:focus-visible{outline:2px solid var(--flame);outline-offset:2px}
+.pbtn svg{width:16px;height:16px}
+.pbar{position:relative;height:16px;cursor:pointer;touch-action:none}
+.pbar::before{content:"";position:absolute;left:0;right:0;top:7px;height:3px;border-radius:2px;background:var(--line)}
+.pfill{position:absolute;left:0;top:7px;height:3px;border-radius:2px;background:var(--heat);width:0}
+.ptime{font-size:12px;color:var(--mute);white-space:nowrap}
+.score{font-size:13px;color:var(--flame);grid-column:2/4}
+dialog{border:0;padding:0;max-width:96vw;max-height:92vh;background:transparent}
+dialog::backdrop{background:rgba(10,12,14,.8)}
+dialog img{display:block;max-width:96vw;max-height:84vh;object-fit:contain}
+dialog p{color:#fff;margin:6px 2px;font-size:13px}
+.ticket .opts{font-size:13px;margin-top:4px}
+.ticket .since{font-size:12px;color:var(--mute)}
+.ticket a{color:var(--flame)}
+.empty{color:var(--mute);font-size:13px;margin:0 0 8px}
+.linebox{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;margin-top:8px}
+.line{overflow-y:auto;min-height:0}
+.cook{display:grid;grid-template-columns:5.5em 16px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.cook .stn{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cook svg{width:14px;height:18px}
+.cook .task{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cook .meta{font-size:12px;color:var(--mute);white-space:nowrap}
+.cook.fault .task{color:var(--fault)}
+.cook.waiting .task{color:var(--mute)}
+.off{font-size:13px;color:var(--mute);margin:6px 0 0;border-top:1px solid var(--line);padding-top:6px}
+.done{list-style:none;margin:0;padding:0}
+.done li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;padding:4px 0;font-size:13px}
+.done li span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.done time{color:var(--mute)}
+.donebox{margin-top:12px}
+#status{color:var(--mute);font-size:13px;margin:4px 0 0}
+@keyframes lick{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.86)}}
+.flame{transform-origin:50% 100%;animation:lick 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.flame{animation:none}}
+@media (min-width:760px){.tickets{flex-wrap:wrap;overflow:auto}.ticket{flex:0 1 calc(50% - 6px)}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="top"><h1>厨房</h1><span class="stamp" id="stamp">読み込み中</span></div>
+  <p class="note" id="chef"></p>
+</header>
+<section class="pass" aria-labelledby="h-pass">
+  <h2 id="h-pass">あなたを待つ <span class="n" id="n-pass"></span></h2>
+  <div class="rail"><div class="tickets" id="asks"></div></div>
+  <p class="empty" id="asks-empty" hidden>待つ物は無し。</p>
+</section>
+<section class="linebox" aria-labelledby="h-line">
+  <h2 id="h-line">持ち場 <span class="n" id="n-line"></span></h2>
+  <div class="line" id="line"></div>
+  <p class="off" id="idle"></p>
+  <p id="status"></p>
+</section>
+<section class="donebox" aria-labelledby="h-done">
+  <h2 id="h-done">戻った</h2>
+  <ul class="done" id="done"></ul>
+  <p class="empty" id="done-empty" hidden>まだ無し。</p>
+</section>
+</main>
+<dialog id="zoom"><form method="dialog"><button style="all:unset;cursor:zoom-out;display:block" aria-label="閉じる"><img id="zoom-img" alt=""><p id="zoom-cap"></p></button></form></dialog>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const MODEL = {haiku:"軽", sonnet:"中", opus:"強", fable:"最強"};
+const state = {stations: [], cooks: [], asks: [], meta: null};
+
+const minutesSince = iso => {
+  const t = Date.parse(iso || "");
+  return Number.isFinite(t) ? Math.max(0, Math.round((Date.now() - t) / 60000)) : null;
+};
+const ago = iso => {
+  const m = minutesSince(iso);
+  if (m === null) return "";
+  if (m < 60) return m + "分";
+  const h = Math.floor(m / 60);
+  return h < 24 ? h + "時間" + (m % 60 ? (m % 60) + "分" : "") : Math.floor(h / 24) + "日";
+};
+const clock = iso => {
+  const d = new Date(iso || "");
+  return isNaN(d) ? "" : d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
+};
+
+const flame = s => s === "running"
+  ? '<svg viewBox="0 0 18 22" aria-label="火にかけている"><path class="flame" fill="var(--flame)" d="M9 1C10 6 15 8 15 14a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 1 4 3 5 0-4-1-7 0-11z"/></svg>'
+  : s === "fault"
+  ? '<svg viewBox="0 0 18 22" aria-label="止まった"><circle cx="9" cy="13" r="6" fill="none" stroke="var(--fault)" stroke-width="2"/><path d="M6 10l6 6M12 10l-6 6" stroke="var(--fault)" stroke-width="2"/></svg>'
+  : '<svg viewBox="0 0 18 22" aria-label="待ち"><circle cx="9" cy="13" r="6" fill="none" stroke="var(--steel)" stroke-width="2"/></svg>';
+
+let lastAsks = "";
+const PLAY = '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M4 2l10 6-10 6z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>';
+const player = new Audio();
+player.preload = "none";
+let playingId = "";
+const mmss = t => Number.isFinite(t) ? Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0") : "";
+function paintPlayer() {
+  for (const box of document.querySelectorAll(".play")) {
+    const on = box.dataset.audio === playingId;
+    const btn = box.querySelector(".pbtn");
+    const isPlaying = on && !player.paused;
+    btn.innerHTML = isPlaying ? PAUSE : PLAY;
+    btn.setAttribute("aria-label", isPlaying ? "止める" : "再生");
+    if (!on) continue;
+    const pct = player.duration ? (player.currentTime / player.duration) * 100 : 0;
+    box.querySelector(".pfill").style.width = pct + "%";
+    box.querySelector(".pbar").setAttribute("aria-valuenow", String(Math.round(pct)));
+    box.querySelector(".ptime").textContent = mmss(player.currentTime) + " / " + mmss(player.duration);
+  }
+}
+["play", "pause", "timeupdate", "loadedmetadata", "ended"].forEach(ev => player.addEventListener(ev, paintPlayer));
+player.addEventListener("error", () => {
+  const box = document.querySelector('.play[data-audio="' + playingId + '"] .ptime');
+  if (box) box.textContent = "鳴らせません";
+});
+function toggle(id) {
+  if (playingId !== id) { playingId = id; player.src = "/_blob/" + id; }
+  if (player.paused) player.play().catch(() => paintPlayer()); else player.pause();
+}
+function seek(box, clientX) {
+  if (box.dataset.audio !== playingId || !player.duration) return;
+  const r = box.querySelector(".pbar").getBoundingClientRect();
+  player.currentTime = Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * player.duration;
+}
+function renderAsks() {
+  const open = state.asks.filter(a => a.state !== "done").sort((a, b) => String(b.created).localeCompare(String(a.created)));
+  $("n-pass").textContent = open.length ? open.length + "件" : "";
+  $("asks-empty").hidden = open.length > 0;
+  const html = open.map(a => {
+    const shot = typeof a.image === "string" && /^[A-Za-z0-9_-]+$/.test(a.image)
+      ? '<button class="shot" type="button" data-src="/_blob/' + a.image + '" data-cap="' + esc(a.imageCaption || a.title) + '"><img loading="lazy" src="/_blob/' + a.image + '" alt="' + esc(a.imageCaption || a.title) + '"></button>' : "";
+    const okId = v => typeof v === "string" && /^[A-Za-z0-9_-]+$/.test(v);
+    const play = okId(a.audio)
+      ? '<div class="play" data-audio="' + a.audio + '"><button class="pbtn" type="button" aria-label="再生">' + PLAY + '</button>'
+        + '<div class="pbar" role="slider" aria-label="再生の位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div class="pfill"></div></div><span class="ptime">' + esc(a.duration || "") + "</span>"
+        + (okId(a.score) ? '<a class="score" href="/_blob/' + a.score + '">譜を開く</a>' : "") + "</div>" : "";
+    const opts = Array.isArray(a.options) && a.options.length ? '<div class="opts">' + a.options.map(o => esc(o)).join(" ／ ") + "</div>" : "";
+    const link = typeof a.link === "string" && a.link.startsWith("https://") ? ' <a href="' + esc(a.link) + '">見る</a>' : "";
+    return '<article class="ticket' + (shot ? " has-shot" : "") + '">' + shot + "<h3>" + esc(a.title) + "</h3>"
+      + (a.why ? "<p>" + esc(a.why) + "</p>" : "") + play + opts
+      + '<span class="since">' + esc(ago(a.created)) + "前から" + link + "</span></article>";
+  }).join("");
+  if (html !== lastAsks) { $("asks").innerHTML = html; lastAsks = html; paintPlayer(); }
+}
+
+function renderLine() {
+  const live = state.cooks.filter(c => c.state !== "returned");
+  const known = new Set(state.stations.map(s => s.id));
+  const extra = [...new Set(live.map(c => c.station).filter(s => !known.has(s)))].map(id => ({id, name: id, order: 99}));
+  const stations = [...state.stations, ...extra].sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+  $("n-line").textContent = live.filter(c => c.state === "running").length + "人が火の前";
+  const idle = stations.filter(s => !live.some(c => c.station === s.id));
+  $("idle").textContent = idle.length ? "空き: " + idle.map(s => s.name).join("、") : "";
+  const order = Object.fromEntries(stations.map((st, k) => [st.id, k]));
+  const names = Object.fromEntries(stations.map(st => [st.id, st.name]));
+  const rowsLive = [...live].sort((a, b) => (order[a.station] - order[b.station]) || String(a.started).localeCompare(String(b.started)));
+  $("line").innerHTML = rowsLive.map(c =>
+    '<div class="cook ' + esc(c.state) + '" title="' + esc(c.detail || "") + '"><span class="stn">' + esc(names[c.station] || c.station) + "</span>" + flame(c.state)
+    + '<span class="task">' + esc(c.task) + (c.state === "waiting" ? "（合わせ待ち）" : "") + "</span>"
+    + '<span class="meta">' + esc(MODEL[c.model] || c.model || "") + " " + esc(ago(c.started)) + "</span></div>").join("");
+}
+
+function renderDone() {
+  const done = state.cooks.filter(c => c.state === "returned").sort((a, b) => String(b.ended).localeCompare(String(a.ended))).slice(0, 3);
+  const names = Object.fromEntries(state.stations.map(s => [s.id, s.name]));
+  $("done-empty").hidden = done.length > 0;
+  $("done").innerHTML = done.map(c => "<li><time>" + esc(clock(c.ended)) + "</time><span>" + esc(names[c.station] || c.station) + ": " + esc(c.result || c.task) + "</span></li>").join("");
+}
+
+function renderMeta() {
+  const m = state.meta || {};
+  const age = minutesSince(m.updated);
+  $("stamp").textContent = m.updated ? "更新 " + clock(m.updated) + (age ? "（" + ago(m.updated) + "前）" : "") : "";
+  $("chef").textContent = m.chefNote || "";
+}
+const renderAll = () => { renderAsks(); renderLine(); renderDone(); renderMeta(); };
+
+const rows = snap => snap.docs.map(d => ({id: d.id, ...d.data()}));
+
+(async () => {
+  const timer = setTimeout(() => { $("status").textContent = "板の中身が届きません。claude.ai で開き直してください。"; }, 10000);
+  const db = await claude.use("db");
+  if (!db) { clearTimeout(timer); $("stamp").textContent = ""; $("status").textContent = "板を読めません。claude.ai にサインインして開いてください。"; return; }
+  const watch = (name, key) => db.collection(name).onSnapshot(snap => {
+    clearTimeout(timer); $("status").textContent = "";
+    state[key] = rows(snap); renderAll();
+  }, () => { clearTimeout(timer); $("status").textContent = "読み込みに失敗しました。開き直してください。"; });
+  watch("stations", "stations"); watch("cooks", "cooks"); watch("asks", "asks");
+  db.doc("meta/now").onSnapshot(snap => { state.meta = snap.exists ? snap.data() : null; renderMeta(); }, () => {});
+})();
+const tick = setInterval(renderAll, 30000);
+$("asks").addEventListener("keydown", e => {
+  const bar = e.target.closest(".pbar");
+  if (!bar || bar.closest(".play").dataset.audio !== playingId || !player.duration) return;
+  if (e.key === "ArrowRight") player.currentTime = Math.min(player.duration, player.currentTime + 5);
+  if (e.key === "ArrowLeft") player.currentTime = Math.max(0, player.currentTime - 5);
+});
+$("asks").addEventListener("click", e => {
+  const pb = e.target.closest(".pbtn");
+  if (pb) { toggle(pb.closest(".play").dataset.audio); return; }
+  const bar = e.target.closest(".pbar");
+  if (bar) { seek(bar.closest(".play"), e.clientX); return; }
+  const b = e.target.closest(".shot");
+  if (!b) return;
+  $("zoom-img").src = b.dataset.src; $("zoom-img").alt = b.dataset.cap; $("zoom-cap").textContent = b.dataset.cap;
+  $("zoom").showModal();
+});
+}
+</script>
+</body>
+</html>
