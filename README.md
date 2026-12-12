@@ -65,7 +65,13 @@ Someone who gives work to AI sub-agents more than once in the same project (code
 A tool that reads SKILL.md. Tested in Claude Code; other tools in the table are format-supported (paths checked against their docs). (The Cursor user folder is marked unverified in the table.) The scripts need Python 3.9 or newer, standard library only: no network, no packages. No paid service besides the agent tool you already use. MIT-licensed. Sub-agents, parallel runs and a live board are optional; `references/harnesses.md` says what to do when your tool lacks one.
 
 **How is it different from nearby tools?**
-obra/superpowers describes a software-development workflow and dispatches a fresh sub-agent per task, with a review after each. kitchen-brigade does the opposite for the same kind of job: the same kind of work always goes to the same standing role, and each role keeps a notebook that is indexed and searched (`notes.py recall`, `show`, `add`). It is not limited to software projects.
+Claude Code's built-ins came first, and they cover much of the mechanism. This skill (Dec 2026) is the operating discipline on top. Sources: code.claude.com docs, read 2026-12-12; the full comparison is in `docs/prior-art.md`.
+
+- **Agent Teams** (2026-02-05 with Opus 4.6, still experimental): a lead plus teammates with a shared task list. Overlap: a task table and parallel workers. We add: only the head chef closes a ticket (teammates can mark their own tasks done), a ticket survives across sessions (a team does not survive a resume), and a guide on which work suits a team and which does not.
+- **Sub-agent `memory: project`** (v2.1.33, Feb 2026; the date is from secondary articles, unverified): loads the first 200 lines or 25KB of `MEMORY.md`. The stations use it. We add an index of at most 60 lines, one note per topic, and `notes.py recall`, to stay inside that limit.
+- **Workflows** (introduction date unverified): saved scripts that run many agents in order. Our "flows" are a use of them in Claude Code. We add guidance on what goes in a flow: order of stages, waves, where the chef stands.
+- **gstack** (MIT, spring 2026; sources disagree on March or April) and **BMAD** (MIT; first date unverified): packs of roles cut by phase (plan, review, QA; analysis, design, build). We cut by the thing a role owns, and each role keeps a notebook.
+- **obra/superpowers** dispatches a fresh sub-agent per task, with a review after each. We send the same kind of work to the same standing role. Not limited to software projects.
 
 **What does a session look like?**
 In a project you say "set up stations for this project" (or 厨房を組んで). The agent copies the scripts into `tools/brigade/` and creates a roster, shared rules, one definition per station and a notebook from the templates. Later jobs of the same kind go to the same station.
@@ -80,5 +86,5 @@ MIT. See `LICENSE`.
 
 - **誰のため?** 同じプロジェクトで AI のサブエージェントに繰り返し仕事を渡し、毎回の調べ直しや、役どうしの上書きに困っている人（コード、文章、調べ物、デザイン、動画）。
 - **要る物、お金は?** スキルを読む道具と、スクリプト用の Python 3.9 以上（標準ライブラリのみ）。Claude Code で試しています。Install の表の他の道具は、形式は対応で、置き場は各道具の文書で確かめました（動かしてはいません）。使っているエージェント自体の料金のほかに、有料のサービスは出てきません。MIT ライセンス。
-- **似た物との違い:** obra/superpowers は、仕事ごとに新しいサブエージェントを立てます。kitchen-brigade は、同じ種類の仕事を同じ役に渡し、役の帳面を索引で探します。
+- **似た物との違い:** Claude Code の組み込み（Agent Teams 2026-02-05、`memory:`、Workflows）が先にあり、重なる所は多いです。このスキルは 2026-12 で後から出ました。足したのは仕組みでなく運用の決まり（閉じるのはシェフだけ、帳面は索引と札で引く、Agent Teams を使う仕事の選び方）。gstack と BMAD は工程で役を切り、こちらは受け持つ物で切ります。obra/superpowers は仕事ごとに新しい役を立て、こちらは同じ種類の仕事を同じ役に渡します。詳しくは `docs/prior-art.md`（日付の未確認も書いてあります）。
 - **例:** プロジェクトで「厨房を組んで」と頼むと、スクリプトを `tools/brigade/` に写し、名簿、共通の決まり、持ち場の定義、帳面を雛形から作ります。
