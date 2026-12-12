@@ -25,7 +25,7 @@ Claude Code には、この頁の仕組みの多くが先にある（調べた�
 | 持ち場の帳面 | `memory: project`（2026-02、v2.1.33。日付は二次の記事で未確認） | 索引と札と `recall`（下の「帳面」） |
 | 流れ | Workflows（導入日は未確認） | 出す順、波、シェフの立つ所 |
 | 板の役の一覧 | agent view、`/workflows` の画面 | 依頼主を待つ物（asks） |
-| 並べて話す | Agent Teams（2026-02-05、実験機能、既定は切） | 使う仕事の選び方（下の「Agent Teams」）、閉じるのはシェフだけ |
+| 並べて話す | Agent Teams（2026-02-05、TechCrunch、実験機能、既定は切） | 使う仕事の選び方（下の「Agent Teams」）、閉じるのはシェフだけ |
 | 走る役への続き | `SendMessage` | 足し込みか渡し直しかを中身で決める |
 | 作業コピーの隔離 | `isolation: worktree` | 押していない枝を先に救う掃除 |
 
