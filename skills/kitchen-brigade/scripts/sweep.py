@@ -7,7 +7,9 @@ Stopping old runs and clearing remote build folders depend on your machines: do 
 or add commands to your own wrapper; see SKILL.md 掃除.
 """
 import argparse
+import os
 import subprocess
+import sys
 
 
 def git(*args, cwd=None):
@@ -16,7 +18,10 @@ def git(*args, cwd=None):
 
 
 def worktrees():
-    _, out = git("worktree", "list", "--porcelain")
+    code, out = git("worktree", "list", "--porcelain")
+    if code != 0:
+        print("not a git repository")
+        sys.exit(1)
     items, cur = [], {}
     for line in out.splitlines() + [""]:
         if not line:
@@ -26,7 +31,9 @@ def worktrees():
             continue
         key, _, val = line.partition(" ")
         cur[key] = val
-    return items[1:]  # the first is the main working copy
+    here = os.path.realpath(git("rev-parse", "--show-toplevel")[1])
+    # the first is the main working copy; never touch the one we are standing in
+    return [w for w in items[1:] if os.path.realpath(w["worktree"]) != here]
 
 
 def inspect(wt):

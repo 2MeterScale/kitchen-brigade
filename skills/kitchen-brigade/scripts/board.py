@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kitchen_dir  # noqa: E402
 
 COLLECTIONS = ("stations", "cooks", "asks")
+STATES = {"cooks": ("running", "waiting", "fault", "returned"), "asks": ("open", "done")}
 EMPTY = {"stations": {}, "cooks": {}, "asks": {}, "meta": {}}
 
 
@@ -60,6 +61,9 @@ def apply_put(data, ref, payload):
         raise SystemExit("unknown collection: " + coll)
     if coll == "meta":
         return {**data, "meta": {**data["meta"], **payload}}
+    state = payload.get("state")
+    if coll in STATES and state is not None and state not in STATES[coll]:
+        raise SystemExit("bad state %r for %s: allowed %s" % (state, coll, "|".join(STATES[coll])))
     entries = dict(data[coll])
     entries[key] = {**entries.get(key, {}), **payload}
     return {**data, coll: entries}
