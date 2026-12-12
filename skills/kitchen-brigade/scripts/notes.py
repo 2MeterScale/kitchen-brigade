@@ -2,11 +2,11 @@
 """帳面を「索引（MEMORY.md）＋ 話題ごとの札（notes/*.md）」にして、必要な札だけ引く。標準ライブラリだけ。
   notes.py recall "<語>" [--role r | --all] [-k 5]   札を探す（小さい出力）
   notes.py show <path|slug> [--lines a-b]            札を読む
-  notes.py add <role> --title T --tags a,b [--hook H] < 本文   札を足し、索引に一行足す
+  notes.py add <role> --title T --tags a,b [--hook H] [--source 伝票|コミット] < 本文   札を足し、索引に一行足す
   notes.py split <role|--all>                         古い形の MEMORY.md や横のファイルを札にする（何度走らせてもよい）
   notes.py supersede <role> <slug...>                 札を古い印にする（「役/札」の形でもよい）
   notes.py reindex <role>                             札から索引を作り直す
-  notes.py stats                                      起動で読む量と札の量
+  notes.py stats [--unused 日数]                      起動で読む量と札の量。--unused は、その日数の間一度も引かれていない札
 """
 import argparse
 import datetime
@@ -24,6 +24,8 @@ ROOT = kitchen_dir.find_root()
 MEM = kitchen_dir.find_kitchen_dir(ROOT) / "agent-memory"
 INDEX_LINE = re.compile(r"^- \[(?P<title>.*?)\]\(notes/(?P<slug>[^)]+?)\.md\)(?: — (?P<hook>.*))?$")
 MAX_INDEX_LINES = 60
+CACHE = kitchen_dir.find_kitchen_dir(ROOT) / "cache"  # git の外（.gitignore）
+RECALL_LOG = CACHE / "recall-log.tsv"
 HOOK_LEN = 70
 FIXED_LINE = "索引だけ。中身は `notes.py recall \"<語>\" --role {role}` で探し、`notes.py show <札>` で読む。書くときは `notes.py add`。"
 
@@ -150,6 +152,20 @@ def load_corpus(roles):
     return docs, info
 
 
+def log_pulls(kind, keys, query=""):
+    """引かれた札を `時刻 TAB 種類 TAB 役/札 TAB 語` で足す。`stats --unused` が読む。書けなくても引く仕事は止めない。"""
+    if not keys:
+        return
+    now = datetime.datetime.now().isoformat(timespec="seconds")
+    rows = "".join(f"{now}\t{kind}\t{short_path(k)}\t{query.replace(chr(9), ' ')}\n" for k in keys)
+    try:
+        RECALL_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with RECALL_LOG.open("a", encoding="utf-8") as f:
+            f.write(rows)
+    except OSError as e:
+        print(f"(引いた記録は書けませんでした: {e})", file=sys.stderr)
+
+
 def short_path(path):
     p = Path(path)
     return f"{p.parent.parent.name}/{p.stem}"
@@ -171,6 +187,7 @@ def cmd_recall(args):
     if not ranked:
         print("見つかりません。語を変えるか `codemap.py where` を。")
         return 0
+    log_pulls("recall", [key for _, key in ranked[: args.k]], args.query)
     for _, key in ranked[: args.k]:
         _, meta, body = info[key]
         flag = " [古い]" if meta.get("status") == "superseded" else ""
@@ -200,6 +217,7 @@ def resolve_note(ref, role=None):
 
 def cmd_show(args):
     path = resolve_note(args.ref, args.role)
+    log_pulls("show", [path])
     lines = path.read_text(encoding="utf-8").split("\n")
     if args.lines:
         a, _, b = args.lines.partition("-")
@@ -224,11 +242,14 @@ def cmd_add(args):
     tags = [t.strip() for t in args.tags.split(",") if t.strip()]
     meta = {"title": args.title, "date": args.date or today(), "tags": [args.role] + [t for t in tags if t != args.role],
             "status": "current", "hook": args.hook or first_line_hook(body)}
+    if args.source:
+        meta["source"] = args.source
     (d / f"{slug}.md").write_text(render_note(meta, body), encoding="utf-8")
     for p in old_paths:
         mark_superseded(p)
     reindex(args.role)
     print(f"書きました: {args.role}/notes/{slug}.md")
+    print(f"足した札: {args.role}/{slug}")
     return 0
 
 
@@ -248,7 +269,39 @@ def cmd_supersede(args):
     return 0
 
 
-def cmd_stats(_):
+def pulled_since(days):
+    """この日数の間に引かれた札（役/札）の集まり。"""
+    cutoff = (datetime.datetime.now() - datetime.timedelta(days=days)).isoformat(timespec="seconds")
+    seen = set()
+    if RECALL_LOG.exists():
+        for line in RECALL_LOG.read_text(encoding="utf-8").splitlines():
+            cols = line.split("\t")
+            if len(cols) >= 3 and cols[0] >= cutoff:
+                seen.add(cols[2])
+    return seen
+
+
+def cmd_unused(days):
+    """その間一度も引かれていない札。足してから日が浅い札は出さない。刈るかの裁きは人。"""
+    seen = pulled_since(days)
+    cutoff = (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
+    first = RECALL_LOG.read_text(encoding="utf-8").split("\t", 1)[0][:10] if RECALL_LOG.exists() and RECALL_LOG.stat().st_size else ""
+    print(f"# 過去 {days} 日に引かれていない札（引いた記録の最初: {first or 'まだ無い'}）")
+    count = 0
+    for d in role_dirs():
+        for p in role_notes(d.name):
+            meta, _ = read_note(p)
+            if f"{d.name}/{p.stem}" in seen or meta.get("date", "") > cutoff:
+                continue
+            count += 1
+            print(f"{d.name}/{p.stem} | {meta['title'][:40]} | {meta.get('date', '-')}{' [古い]' if meta.get('status') == 'superseded' else ''}")
+    print(f"# {count} 枚")
+    return 0
+
+
+def cmd_stats(args):
+    if args.unused is not None:
+        return cmd_unused(args.unused)
     print(f"{'role':<16}{'index(B)':>9}{'notes':>6}{'notes(B)':>10}{'old files(B)':>13}")
     totals = [0, 0, 0, 0]
     for d in role_dirs():
@@ -295,6 +348,7 @@ def main(argv=None):
     a.add_argument("--tags", default="")
     a.add_argument("--hook")
     a.add_argument("--date")
+    a.add_argument("--source", help="この札の出どころ（伝票の名かコミット）")
     a.add_argument("--supersedes", nargs="*")
     a.set_defaults(fn=cmd_add)
     su = sub.add_parser("supersede")
@@ -309,6 +363,7 @@ def main(argv=None):
     ri.add_argument("role")
     ri.set_defaults(fn=cmd_reindex)
     st = sub.add_parser("stats")
+    st.add_argument("--unused", type=int, metavar="DAYS")
     st.set_defaults(fn=cmd_stats)
     args = ap.parse_args(argv)
     if args.cmd == "split" and not (args.role or args.all):
