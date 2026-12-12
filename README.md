@@ -24,6 +24,8 @@ Scripts find their folder by themselves (the first of `.claude`, `.agents`, `.co
 
 Put the folder `skills/kitchen-brigade` where your tool reads skills.
 
+Tested in Claude Code. The other tools in this table read the same format; their paths were checked against each tool's docs, not run.
+
 | Tool | Project folder | User folder |
 |---|---|---|
 | Claude Code | `.claude/skills/` | `~/.claude/skills/` |
