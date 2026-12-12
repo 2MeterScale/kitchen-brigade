@@ -2,19 +2,19 @@
 """Swift のコードの地図。ファイルを丸ごと読まずに、宣言と行を探す。標準ライブラリだけ。
   codemap.py build                  地図を作り直す（Swift が新しければ find などが自動でやる）
   codemap.py find <名前> [--refs]   宣言（と使っている行）。大小文字と部分一致はゆるい
-  codemap.py outline <path>         ファイルの宣言を行の範囲つきで。続きは Read の offset/limit で
+  codemap.py outline <path>         ファイルの宣言を行の範囲つきで。続きはその行の範囲だけ読む
   codemap.py where "<語>"           どのファイルが扱うか（日本語でも英語でも）
 """
 import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import textrank  # noqa: E402
+import kitchen_dir  # noqa: E402
 
 CAP = 30
 SKIP_DIRS = {".build", ".git", "DerivedData", "Pods", "node_modules", "worktrees", "xcuserdata", "checkouts"}
@@ -24,19 +24,8 @@ NAME = re.compile(r"[A-Za-z_][\w.]*|`[^`]+`|[^\sA-Za-z_(<]+")
 TYPE_KINDS = {"struct", "class", "enum", "actor", "protocol", "extension"}
 
 
-def find_root():
-    env = os.environ.get("KITCHEN_ROOT")
-    if env:
-        return Path(env)
-    try:
-        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True)
-        return Path(out.stdout.strip())
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return Path.cwd()
-
-
-ROOT = find_root()
-CACHE = ROOT / ".claude" / "cache" / "codemap.json"
+ROOT = kitchen_dir.find_root()
+CACHE = kitchen_dir.find_kitchen_dir(ROOT) / "cache" / "codemap.json"
 
 
 def swift_files():

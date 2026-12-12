@@ -1,10 +1,12 @@
 # 厨房の決まり（どの持ち場も最初に読む。七キロ以下に保つ）
 
+<!-- 置き場: `.claude/kitchen.md`、`.agents/kitchen.md` など、道具の役の設定の置き場に。以下の `tools/brigade/` は、scripts/ の写しの置き場。 -->
+
 ## Start here (6 lines)
 1. Read your `MEMORY.md` index only; never all notes.
 2. Before asking or re-deriving: `python3 tools/brigade/notes.py recall "<words>" [--role r]`, then `notes.py show <slug> [--lines a-b]`.
 3. Before reading code: `python3 tools/brigade/codemap.py find <Name> [--refs]` / `outline <path>` / `where "<words>"`.
-4. Read line ranges (Read offset/limit), not whole files.
+4. Read line ranges, not whole files.
 5. Write learnings with `notes.py add <role> --title … --tags … [--supersedes <slug>] < body`. One topic per note. Do not hand-append to `MEMORY.md`.
 6. Narrate in English, tersely. Full report to a file `/tmp/<project>/reports/<job>.md`, five lines back (done?, branch and head, tests, key finding, report path).
 

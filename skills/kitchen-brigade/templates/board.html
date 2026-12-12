@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Claude option: this page is a Claude artifact backed by the artifact database (claude.use("db")). It does nothing outside claude.ai. For any other harness use scripts/board.py (board.json -> board.md / board.html). See references/board.md. -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -111,7 +112,7 @@ dialog p{color:#fff;margin:6px 2px;font-size:13px}
 {
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const MODEL = {haiku:"軽", sonnet:"中", opus:"強", fable:"最強"};
+const MODEL = {light:"軽", mid:"中", strong:"強", haiku:"軽", sonnet:"中", opus:"強", fable:"最強"};
 const state = {stations: [], cooks: [], asks: [], meta: null};
 
 const minutesSince = iso => {

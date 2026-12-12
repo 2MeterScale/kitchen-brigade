@@ -12,27 +12,16 @@ import argparse
 import datetime
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import textrank  # noqa: E402
+import kitchen_dir  # noqa: E402
 
 
-def find_root():
-    env = os.environ.get("KITCHEN_ROOT")
-    if env:
-        return Path(env)
-    try:
-        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True)
-        return Path(out.stdout.strip())
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return Path.cwd()
-
-
-ROOT = find_root()
-MEM = ROOT / ".claude" / "agent-memory"
+ROOT = kitchen_dir.find_root()
+MEM = kitchen_dir.find_kitchen_dir(ROOT) / "agent-memory"
 INDEX_LINE = re.compile(r"^- \[(?P<title>.*?)\]\(notes/(?P<slug>[^)]+?)\.md\)(?: — (?P<hook>.*))?$")
 MAX_INDEX_LINES = 60
 HOOK_LEN = 70
