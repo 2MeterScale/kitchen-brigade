@@ -13,7 +13,7 @@ The skill text is written in Japanese, with a glossary of the kitchen terms at i
 - `skills/kitchen-brigade/references/board.md` - the live board, two ways.
 - `skills/kitchen-brigade/templates/` - starting files for the roster, the shared rules, a station definition and a notebook; `board.html`, a one-screen live board that is a Claude artifact (Claude option only).
 - `skills/kitchen-brigade/scripts/` - small tools, Python standard library only:
-  - `notes.py` - notebooks as an index plus one note per topic (`recall`, `show`, `add`, `split`, `stats`). The notes folder opens as an Obsidian vault.
+  - `notes.py` - notebooks as an index plus one note per topic (`recall`, `show`, `add [--source]`, `split`, `stats [--unused DAYS]`; pulled notes are logged to `cache/recall-log.tsv`). The notes folder opens as an Obsidian vault.
   - `notesplit.py`, `textrank.py`, `kitchen_dir.py` - used by `notes.py` and `codemap.py`.
   - `codemap.py` - where a declaration is and which lines it spans, so agents read a range, not a whole file (Swift out of the box; add a regular expression for other languages).
   - `board.py` - a harness-neutral board: keeps `board.json`, renders `board.md` and a standalone `board.html`.
