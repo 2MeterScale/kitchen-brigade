@@ -54,6 +54,29 @@ Then, in a project, ask your agent to set up a kitchen ("厨房を組んで" / "
 
 Requires Python 3.9 or newer for the scripts. No network, no packages.
 
+## Questions and answers
+
+**Who is it for?**
+Someone who gives work to AI sub-agents more than once in the same project (code, writing, research, design, video) and sees them redo the same research or undo each other's work.
+
+**What do I need first, and what does it cost?**
+A tool that reads SKILL.md. Tested in Claude Code; other tools in the table are format-supported (paths checked against their docs). (The Cursor user folder is marked unverified in the table.) The scripts need Python 3.9 or newer, standard library only: no network, no packages. No paid service besides the agent tool you already use. MIT-licensed. Sub-agents, parallel runs and a live board are optional; `references/harnesses.md` says what to do when your tool lacks one.
+
+**How is it different from nearby tools?**
+obra/superpowers describes a software-development workflow and dispatches a fresh sub-agent per task, with a review after each. kitchen-brigade does the opposite for the same kind of job: the same kind of work always goes to the same standing role, and each role keeps a notebook that is indexed and searched (`notes.py recall`, `show`, `add`). It is not limited to software projects.
+
+**What does a session look like?**
+In a project you say "set up stations for this project" (or 厨房を組んで). The agent copies the scripts into `tools/brigade/` and creates a roster, shared rules, one definition per station and a notebook from the templates. Later jobs of the same kind go to the same station.
+
 ## License
 
 MIT. See `LICENSE`.
+
+## 日本語
+
+サブエージェントに仕事を何度も渡すプロジェクトで、持ち場（役）を決め、同じ種類の仕事を同じ役に渡すためのスキルです。役ごとに帳面を持たせ、読み直す代わりに探します。
+
+- **誰のため?** 同じプロジェクトで AI のサブエージェントに繰り返し仕事を渡し、毎回の調べ直しや、役どうしの上書きに困っている人（コード、文章、調べ物、デザイン、動画）。
+- **要る物、お金は?** スキルを読む道具と、スクリプト用の Python 3.9 以上（標準ライブラリのみ）。Claude Code で試しています。Install の表の他の道具は、形式は対応で、置き場は各道具の文書で確かめました（動かしてはいません）。使っているエージェント自体の料金のほかに、有料のサービスは出てきません。MIT ライセンス。
+- **似た物との違い:** obra/superpowers は、仕事ごとに新しいサブエージェントを立てます。kitchen-brigade は、同じ種類の仕事を同じ役に渡し、役の帳面を索引で探します。
+- **例:** プロジェクトで「厨房を組んで」と頼むと、スクリプトを `tools/brigade/` に写し、名簿、共通の決まり、持ち場の定義、帳面を雛形から作ります。
