@@ -2,7 +2,7 @@
 """帳面を「索引（MEMORY.md）＋ 話題ごとの札（notes/*.md）」にして、必要な札だけ引く。標準ライブラリだけ。
   notes.py recall "<語>" [--role r | --all] [-k 5]   札を探す（小さい出力）
   notes.py show <path|slug> [--lines a-b]            札を読む
-  notes.py add <role> --title T --tags a,b [--hook H] [--source 伝票|コミット] < 本文   札を足し、索引に一行足す
+  notes.py add <role> --title T --tags a,b [--hook H] [--source 伝票|コミット] (--body 本文 | --body-file F | < 本文)   札を足し、索引に一行足す
   notes.py split <role|--all>                         古い形の MEMORY.md や横のファイルを札にする（何度走らせてもよい）
   notes.py supersede <role> <slug...>                 札を古い印にする（「役/札」の形でもよい）
   notes.py reindex <role>                             札から索引を作り直す
@@ -231,9 +231,18 @@ def cmd_show(args):
 def cmd_add(args):
     import notesplit
     notesplit.split_role(args.role, quiet=True)
-    body = sys.stdin.read().strip()
+    # 本文は --body か --body-file で渡す。どちらも無い時だけ標準入力を読む。
+    # 標準入力が開いたまま閉じない手（サブエージェントのシェル）で待ち続けないよう、端末なら読まない。
+    if args.body is not None:
+        body = args.body.strip()
+    elif args.body_file:
+        body = Path(args.body_file).read_text(encoding="utf-8").strip()
+    elif sys.stdin is None or sys.stdin.isatty():
+        body = ""
+    else:
+        body = sys.stdin.read().strip()
     if not body:
-        raise SystemExit("本文を標準入力から渡してください。")
+        raise SystemExit("本文を --body か --body-file で渡してください（標準入力も可）。")
     # 古くする札は、書く前に探す（無い名で、新しい札だけ書かれて索引が古いままにならない）。
     old_paths = [resolve_note(old, args.role) for old in args.supersedes or []]
     d = MEM / args.role / "notes"
@@ -350,6 +359,8 @@ def main(argv=None):
     a.add_argument("--date")
     a.add_argument("--source", help="この札の出どころ（伝票の名かコミット）")
     a.add_argument("--supersedes", nargs="*")
+    a.add_argument("--body", help="本文（標準入力の代わり）")
+    a.add_argument("--body-file", help="本文のファイル（標準入力の代わり）")
     a.set_defaults(fn=cmd_add)
     su = sub.add_parser("supersede")
     su.add_argument("role")
