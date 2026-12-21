@@ -112,15 +112,15 @@ Claude Code には、この頁の仕組みの多くが先にある（調べた�
 
 Claude Code の持ち場は、組み込みの `memory: project`（`.claude/agent-memory/<役>/`）を使う。これは `MEMORY.md` の先頭 200 行か 25KB だけを役に読ませる（出どころ: code.claude.com sub-agents、2026-12-12 に読んだ）。索引を最大 60 行にし、中身を札に割り、`recall` で引くのは、この限りの中に収めるため。
 
-- `MEMORY.md` は**索引だけ**（一行一札、最大 60 行、新しい順）。`notes/*.md` は一話題一ファイル（frontmatter: title, date, tags, status current|superseded、本文）。`[[slug]]` でつなぎ、フォルダは Obsidian でそのまま開ける。
+- `MEMORY.md` は**索引だけ**（一行一札、最大 60 行、新しい順）。`notes/*.md` は一話題一ファイル（frontmatter: title, date, tags, status current|superseded、本文。いつも読む心得の札は `pin: true` にすると、日付によらず索引の先頭に残り、60 行の上限で落ちない）。`[[slug]]` でつなぎ、フォルダは Obsidian でそのまま開ける。
 - 引く道具は `scripts/`（Python 標準ライブラリだけ。ネットも導入も要らない。どの道具からでも走らせられる）。
   - `notes.py recall "<語>" [--role r] [-k 5]` 順位付けして小さく出す（日本語は二文字の組＋識別子の完全一致、古い札は下げる）
-  - `notes.py show <slug> [--lines a-b]` / `notes.py add <role> --title … --tags … [--supersedes <slug>] [--source <伝票かコミット>] < 本文`（足した札の slug を一行で出す） / `notes.py split <role|--all>`（古い形の長い `MEMORY.md` を札にする。何度走らせてもよく、一行も失わず、失えば止まる）/ `notes.py stats [--unused <日数>]`（`recall` と `show` で引かれた札を `<厨房>/cache/recall-log.tsv` に記録し、その間一度も引かれていない札を出す。刈るかは人が裁く）
+  - `notes.py show <slug> [--lines a-b]` / `notes.py add <role> --title … --tags … [--when <引く時>] [--supersedes <slug>] [--source <伝票かコミット>] < 本文`（足した札の slug を一行で出す。`--when` はどの仕事でこの札が要るかを短く。在れば索引の行に要約の代わりに出る）/ `notes.py when <role> <slug> "<引く時>"`（前からの札に引く時を書く。`--missing` は索引に載るのに引く時の無い札） / `notes.py split <role|--all>`（古い形の長い `MEMORY.md` を札にする。何度走らせてもよく、一行も失わず、失えば止まる）/ `notes.py stats [--unused <日数>]`（`recall` と `show` で引かれた札を `<厨房>/cache/recall-log.tsv` に記録し、その間一度も引かれていない札を出し、本文が `…` で指す倉の道のりがもう無い札に印を付ける。刈るかは人が裁く）
   - `codemap.py find|outline|where`（Swift。他の言語は `DECL` の正規表現を足す）: 宣言の場所と行の範囲を出し、ファイルを丸ごと読ませない。`<厨房の置き場>/cache/` を `.gitignore` に。
   - `board.py`: 道具を選ばない板（上の「板」）。
   - `sweep.py`: 作業コピーの一覧と掃除（下の「掃除」）。
 - **入れ方**: `scripts/` の六つ（`notes.py notesplit.py textrank.py codemap.py kitchen_dir.py sweep.py`、板を使うなら `board.py` も）を `tools/brigade/` に写し、名簿や決まりの中の道のりを合わせる。既存の長い帳面は `python3 tools/brigade/notes.py split --all`。
-- 役の規則: 索引だけ読む。聞く前、調べ直す前に `recall`。コードは `find/outline/where` してから、行の範囲だけ読む。仕事の終わりに `notes.py add`（`MEMORY.md` に手で足さない）。古い札は `--supersedes`。決まりではなく、何が起きて、なぜを書く。経過は書かない。
+- 役の規則: 索引だけ読む。聞く前、調べ直す前に `recall`。コードは `find/outline/where` してから、行の範囲だけ読む。仕事の終わりに `notes.py add`（`MEMORY.md` に手で足さない）。古い札は `--supersedes`。題は「物: 事」の形で短く（案内。道具では強いない）。決まりではなく、何が起きて、なぜを書く。経過は書かない。
 - 道具が帳面の索引を自動で読ませない時は、定義の頭に「自分の索引を読め」と書く（読ませる仕組みの有る無しは `references/harnesses.md`）。
 - 役の勘どころを、依頼主の決定より上に置かない。決定が変わったらシェフが札を直す。
 

@@ -2,11 +2,12 @@
 """帳面を「索引（MEMORY.md）＋ 話題ごとの札（notes/*.md）」にして、必要な札だけ引く。標準ライブラリだけ。
   notes.py recall "<語>" [--role r | --all] [-k 5]   札を探す（小さい出力）
   notes.py show <path|slug> [--lines a-b]            札を読む
-  notes.py add <role> --title T --tags a,b [--hook H] [--source 伝票|コミット] (--body 本文 | --body-file F | < 本文)   札を足し、索引に一行足す
+  notes.py add <role> --title T --tags a,b [--when W] [--hook H] [--source 伝票|コミット] (--body 本文 | --body-file F | < 本文)   札を足し、索引に一行足す
+  notes.py when <role> [<slug> "<引く時>" | --missing]  札の「引く時」を書く。--missing は索引に載るのに引く時の無い札
   notes.py split <role|--all>                         古い形の MEMORY.md や横のファイルを札にする（何度走らせてもよい）
   notes.py supersede <role> <slug...>                 札を古い印にする（「役/札」の形でもよい）
   notes.py reindex <role>                             札から索引を作り直す
-  notes.py stats [--unused 日数]                      起動で読む量と札の量。--unused は、その日数の間一度も引かれていない札
+  notes.py stats [--unused 日数]                      起動で読む量と札の量。--unused は、その日数の間一度も引かれていない札（指す物が無い札に印）
 """
 import argparse
 import datetime
@@ -27,6 +28,9 @@ MAX_INDEX_LINES = 60
 CACHE = kitchen_dir.find_kitchen_dir(ROOT) / "cache"  # git の外（.gitignore）
 RECALL_LOG = CACHE / "recall-log.tsv"
 HOOK_LEN = 70
+WHEN_LEN = 40  # 索引の一行の「引く時」。要約より短く、どの仕事でこの札が要るかだけ
+# 本文の `…` の中で、倉からの道のりに見える物（/ を含み、拡張子で終わる）。刈りの候補で、指す物が無い札に印を付ける
+PATH_TOKEN = re.compile(r"`([\w.\-]+(?:/[\w.\-]+)+\.[A-Za-z0-9]{1,6})`")
 FIXED_LINE = "索引だけ。中身は `notes.py recall \"<語>\" --role {role}` で探し、`notes.py show <札>` で読む。書くときは `notes.py add`。"
 
 
@@ -61,7 +65,7 @@ def quote(value):
 
 
 def render_note(meta, body):
-    first = ["title", "date", "tags", "status", "hook", "indexed", "source"]
+    first = ["title", "date", "tags", "status", "pin", "when", "hook", "indexed", "source"]
     lines = ["---"]
     for k in first + [k for k in meta if k not in first]:
         v = meta.get(k)
@@ -69,7 +73,7 @@ def render_note(meta, body):
             continue
         if isinstance(v, list):
             lines.append(f"{k}: [{', '.join(v)}]")
-        elif k in ("date", "status", "indexed"):
+        elif k in ("date", "status", "indexed", "pin"):
             lines.append(f"{k}: {v}")
         else:
             lines.append(f"{k}: {quote(v)}")
@@ -121,11 +125,14 @@ def index_text(role):
         meta, body = read_note(p)
         if meta.get("indexed") == "false":
             continue
-        hook = meta.get("hook") or first_line_hook(body)
-        entries.append((meta.get("date", ""), meta["title"], p.stem, hook, meta.get("status")))
-    entries.sort(key=lambda e: (e[0], e[1]), reverse=True)
+        # 引く時が在れば、それを索引に出す。無い古い札は、今までどおり要約で
+        hook = (f"引く時: {meta['when']}" if meta.get("when") else "") or meta.get("hook") or first_line_hook(body)
+        pinned = meta.get("pin") == "true"
+        entries.append((pinned, meta.get("date", ""), meta["title"], p.stem, hook, meta.get("status")))
+    # 札の頭に pin: true の物（いつも読む心得）は、日付によらず先頭に置き、索引の上限で落とさない。
+    entries.sort(key=lambda e: (e[0], e[1], e[2]), reverse=True)
     lines = [f"# {role} の帳面（索引）", "", FIXED_LINE.format(role=role), ""]
-    for _, title, slug, hook, status in entries[:MAX_INDEX_LINES]:
+    for _, _, title, slug, hook, status in entries[:MAX_INDEX_LINES]:
         mark = "（古い）" if status == "superseded" else ""
         lines.append(f"- [{title}](notes/{slug}.md){' — ' + mark + hook if hook or mark else ''}")
     if len(entries) > MAX_INDEX_LINES:
@@ -145,7 +152,7 @@ def load_corpus(roles):
         for p in role_notes(role):
             meta, body = read_note(p)
             tags = meta.get("tags", [])
-            head = f"{meta['title']} {meta.get('hook', '')} {' '.join(tags) if isinstance(tags, list) else tags}"
+            head = f"{meta['title']} {meta.get('when', '')} {meta.get('hook', '')} {' '.join(tags) if isinstance(tags, list) else tags}"
             key = str(p)
             docs[key] = textrank.doc_tokens(head + " " + head + "\n" + body)
             info[key] = (role, meta, body)
@@ -251,6 +258,8 @@ def cmd_add(args):
     tags = [t.strip() for t in args.tags.split(",") if t.strip()]
     meta = {"title": args.title, "date": args.date or today(), "tags": [args.role] + [t for t in tags if t != args.role],
             "status": "current", "hook": args.hook or first_line_hook(body)}
+    if args.when:
+        meta["when"] = args.when.strip()[:WHEN_LEN]
     if args.source:
         meta["source"] = args.source
     (d / f"{slug}.md").write_text(render_note(meta, body), encoding="utf-8")
@@ -267,6 +276,45 @@ def mark_superseded(p):
     前は `notes/<名>.md` をそのまま開き、「役/札」の形で落ちた。"""
     meta, body = read_note(p)
     p.write_text(render_note({**meta, "status": "superseded"}, body), encoding="utf-8")
+
+
+def indexed_notes(role):
+    """索引に載る札（新しい順の先頭 MAX_INDEX_LINES 枚）。"""
+    rows = []
+    for p in role_notes(role):
+        meta, _ = read_note(p)
+        if meta.get("indexed") != "false":
+            rows.append((meta.get("pin") == "true", meta.get("date", ""), meta["title"], p, meta))
+    rows.sort(key=lambda e: (e[0], e[1], e[2]), reverse=True)
+    return [(p, meta) for _, _, _, p, meta in rows[:MAX_INDEX_LINES]]
+
+
+def cmd_when(args):
+    if args.missing:
+        missing = [(p, m) for p, m in indexed_notes(args.role) if not m.get("when")]
+        for p, m in missing:
+            print(f"{args.role}/{p.stem} | {m['title'][:40]} | {m.get('date', '-')}")
+        print(f"# 索引に載る札のうち、引く時の無い札 {len(missing)} 枚")
+        return 0
+    if not (args.ref and args.text):
+        raise SystemExit("札と引く時を渡してください: notes.py when <role> <札> \"<引く時>\"（または --missing）")
+    path = resolve_note(args.ref, args.role)
+    meta, body = read_note(path)
+    path.write_text(render_note({**meta, "when": args.text.strip()[:WHEN_LEN]}, body), encoding="utf-8")
+    reindex(args.role)
+    print(f"引く時: {args.role}/{path.stem} — {args.text.strip()[:WHEN_LEN]}")
+    return 0
+
+
+def path_bases():
+    """道のりを探す根: 厨房の根と、その直下の倉（.git を持つ子）。厨房の根が倉の一つ上にある時も、実在する物を無いと言わない。"""
+    kids = sorted(c for c in ROOT.iterdir() if c.is_dir() and (c / ".git").exists()) if ROOT.is_dir() else []
+    return [ROOT] + kids
+
+
+def gone_paths(body, bases):
+    """本文が `…` で指す倉の道のりのうち、どの根の下にも無い物。"""
+    return sorted({t for t in PATH_TOKEN.findall(body) if not any((b / t).exists() for b in bases)})
 
 
 def cmd_supersede(args):
@@ -296,15 +344,19 @@ def cmd_unused(days):
     cutoff = (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
     first = RECALL_LOG.read_text(encoding="utf-8").split("\t", 1)[0][:10] if RECALL_LOG.exists() and RECALL_LOG.stat().st_size else ""
     print(f"# 過去 {days} 日に引かれていない札（引いた記録の最初: {first or 'まだ無い'}）")
-    count = 0
+    count = gone_count = 0
+    bases = path_bases()
     for d in role_dirs():
         for p in role_notes(d.name):
-            meta, _ = read_note(p)
+            meta, body = read_note(p)
             if f"{d.name}/{p.stem}" in seen or meta.get("date", "") > cutoff:
                 continue
             count += 1
-            print(f"{d.name}/{p.stem} | {meta['title'][:40]} | {meta.get('date', '-')}{' [古い]' if meta.get('status') == 'superseded' else ''}")
-    print(f"# {count} 枚")
+            gone = gone_paths(body, bases)
+            gone_count += bool(gone)
+            gone_note = f" | 指す物が無い: {', '.join(gone[:3])}" if gone else ""
+            print(f"{d.name}/{p.stem} | {meta['title'][:40]} | {meta.get('date', '-')}{' [古い]' if meta.get('status') == 'superseded' else ''}{gone_note}")
+    print(f"# {count} 枚（うち指す物が無い札 {gone_count} 枚。刈るかは人が裁く）")
     return 0
 
 
@@ -356,6 +408,7 @@ def main(argv=None):
     a.add_argument("--title", required=True)
     a.add_argument("--tags", default="")
     a.add_argument("--hook")
+    a.add_argument("--when", help="引く時: どの仕事でこの札が要るか（短く。索引の行に出る）")
     a.add_argument("--date")
     a.add_argument("--source", help="この札の出どころ（伝票の名かコミット）")
     a.add_argument("--supersedes", nargs="*")
@@ -373,6 +426,12 @@ def main(argv=None):
     ri = sub.add_parser("reindex")
     ri.add_argument("role")
     ri.set_defaults(fn=cmd_reindex)
+    w = sub.add_parser("when")
+    w.add_argument("role")
+    w.add_argument("ref", nargs="?")
+    w.add_argument("text", nargs="?")
+    w.add_argument("--missing", action="store_true")
+    w.set_defaults(fn=cmd_when)
     st = sub.add_parser("stats")
     st.add_argument("--unused", type=int, metavar="DAYS")
     st.set_defaults(fn=cmd_stats)
