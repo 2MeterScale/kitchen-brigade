@@ -2,6 +2,7 @@
 
 <!-- 置き場: `.claude/brigade.md`、`.agents/brigade.md` など。板の在りか（artifact の道か、board.md の道）を次の行に書く。 -->
 板: <在りか>
+順番の紙: <在りか>
 
 シェフが、区切りごとに見直す。組み替えたら、下の履歴に一行足す。組み方は、スキル `kitchen-brigade`。
 

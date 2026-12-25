@@ -11,7 +11,7 @@ The skill text is written in Japanese, with a glossary of the kitchen terms at i
 - `skills/kitchen-brigade/SKILL.md` - the method: role types, what files to place, how to hand off work, how to reorganise roles, how to keep agent-to-agent traffic cheap, how to run the roles in a fixed order with a script, how to have fresh eyes look at the kitchen itself, and order handling: a ticket carries its state on its first line, the head chef closes it only after checking its content, and the order page lists tickets, not decisions or history.
 - `skills/kitchen-brigade/references/harnesses.md` - per tool: where definitions go, how to pick a model, parallel runs, isolated working copies, continuing a running agent, fixed-order scripts, notebook folders; and what to do when a tool cannot.
 - `skills/kitchen-brigade/references/board.md` - the live board, two ways.
-- `skills/kitchen-brigade/templates/` - starting files for the roster, the shared rules, a station definition and a notebook; `board.html`, a one-screen live board that is a Claude artifact (Claude option only).
+- `skills/kitchen-brigade/templates/` - starting files for the roster, the shared rules, a station definition, a notebook and the order sheet (`order.md`); `board.html`, a one-screen live board that is a Claude artifact (Claude option only).
 - `skills/kitchen-brigade/scripts/` - small tools, Python standard library only:
   - `notes.py` - notebooks as an index plus one note per topic (`recall`, `show`, `add [--source]`, `split`, `stats [--unused DAYS]`; pulled notes are logged to `cache/recall-log.tsv`). The notes folder opens as an Obsidian vault.
   - `notesplit.py`, `textrank.py`, `kitchen_dir.py` - used by `notes.py` and `codemap.py`.
