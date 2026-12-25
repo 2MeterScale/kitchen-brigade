@@ -16,7 +16,7 @@ import re
 import shutil
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -28,7 +28,8 @@ YES = re.compile(r"""「[^」]+」|"[^"]+"|^仮\s*[:：]""")  # the client's wor
 NOW = re.compile(r"(いまの段|いま|\bnow)\s*[:：]\s*[^<\s*]|^#.*\bnow\b", re.I | re.M)
 SOUS = re.compile(r"(?<![a-z])sous(?![a-z])|スーシェフ", re.I)
 RULES_LIMIT, KB = 7 * 1024, 1024
-TAIL = 4 * 1024 * 1024
+BLOCK, LOOK = 16 * 1024 * 1024, 128 * 1024 * 1024  # a long chat grows by about a megabyte a minute
+HUMAN, STAMP = b'"kind":"human"', re.compile(rb'"timestamp":"([^"]+)"')
 
 
 def read(path):
@@ -94,31 +95,48 @@ def cache(kitchen):
     return folder
 
 
+def blocks_from_end(path):
+    """Whole lines of a transcript, a block at a time, newest block first."""
+    size = path.stat().st_size
+    end, floor = size, max(0, size - LOOK)
+    with path.open("rb") as f:
+        while end > floor:
+            start = max(floor, end - BLOCK)
+            f.seek(start)
+            block = f.read(end - start)
+            cut = block.find(b"\n") + 1 if start else 0  # a line cut in two belongs to the earlier block
+            yield block[cut:]
+            end = start + cut if 0 < cut < len(block) else start
+
+
+def remark(line):
+    """(time, text) when the line is something the client typed, else None."""
+    try:
+        entry = json.loads(line)
+        body = entry.get("attachment") or entry
+        if (body.get("origin") or {}).get("kind") != "human":
+            return None
+        content = body.get("prompt") or (entry.get("message") or {}).get("content") or ""
+        text = content if isinstance(content, str) else " ".join(c.get("text", "") for c in content if isinstance(c, dict))
+        when = datetime.fromisoformat(entry["timestamp"].replace("Z", "+00:00")).timestamp()
+    except (ValueError, KeyError, AttributeError):
+        return None
+    return (when, " ".join(text.split())) if text.strip() else None
+
+
 def remarks_since(transcript, since):
-    """What the client typed after `since`, from the tail of a transcript: [(time, text)]."""
+    """What the client typed after `since`, oldest first. Looks back by time, not by size."""
     path = Path(transcript) if transcript else None
     if not path or not path.is_file():
         return []
-    with path.open("rb") as f:
-        f.seek(max(0, path.stat().st_size - TAIL))
-        lines = f.read(TAIL).split(b"\n")
-    out = []
-    for line in lines:
-        if b'"human"' not in line:
-            continue
-        try:
-            entry = json.loads(line)
-            body = entry.get("attachment") or entry
-            if (body.get("origin") or {}).get("kind") != "human":
-                continue
-            content = body.get("prompt") or (entry.get("message") or {}).get("content") or ""
-            text = content if isinstance(content, str) else " ".join(c.get("text", "") for c in content if isinstance(c, dict))
-            when = datetime.fromisoformat(entry["timestamp"].replace("Z", "+00:00")).timestamp()
-        except (ValueError, KeyError, AttributeError):
-            continue
-        if when > since and text.strip():
-            out.append((when, " ".join(text.split())))
-    return out
+    stamp = datetime.fromtimestamp(since, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S").encode()
+    found = set()
+    for block in blocks_from_end(path):
+        found.update(r for r in map(remark, (x for x in block.split(b"\n") if HUMAN in x)) if r and r[0] > since)
+        # Lines are not strictly in order, so stop only when a whole block is older than the sheet.
+        if max(STAMP.findall(block), default=stamp) < stamp:
+            break
+    return sorted(found)
 
 
 def once(kitchen, sheet, transcript, kinds):
@@ -162,7 +180,7 @@ def door(root, kitchen, ticket=None, name="", transcript=None):
                 return ["伝票の状態の行に、順番の紙に在る段が無い。`段: N` を書く。"]
         elif table[at]["kind"] == "make":
             before = table[:at]
-            waiting = [r["step"] for r in before if r["kind"] == "decide" and not has_yes(r)]
+            waiting = [r["step"] for r in before if (r["kind"] == "decide" or "要る" in r["yes"]) and not has_yes(r)]
             if waiting:
                 return ["段 %s の「はい」がまだ無いので、段 %s は作れない。依頼主の言葉を「」で欄に写すか、`仮: 訳` を書く。" % (waiting[0], step)]
             if not {"look", "decide"} <= {r["kind"] for r in before}:

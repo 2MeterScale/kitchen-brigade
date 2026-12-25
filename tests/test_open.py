@@ -29,6 +29,11 @@ def sheet(*rows, now="いまの段: 1"):
     return "# 順番の紙\n\n%s\n\n## 依頼主の最初の言葉\n> 鳥の図鑑を作りたい\n\n依頼主に見せた: 「よし」\n\n%s%s" % (now, HEAD, body)
 
 
+def entry(**fields):
+    """One line of a transcript, packed the way the harness writes it."""
+    return json.dumps(fields, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
 class Kitchen(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -133,6 +138,31 @@ class Openings(Kitchen):
             self.put(".claude/order.md", look_decide_make(yes))
             self.assertEqual(self.shut("--ticket", ticket), "", yes)
 
+    def test_a_making_step_that_needs_a_yes_holds_the_making_after_it(self):
+        order = lambda first, second: sheet(("1", "見る", ""), ("2", "決める", "「それで」"), ("3", "作る", first),
+                                            ("4", "作る", second), ("5", "作る", ""))
+        self.opened(order("要る", "要る"))
+        three, four, five = (self.ticket("m%s" % n, n) for n in (3, 4, 5))
+        self.assertEqual(self.shut("--ticket", three), "")
+        self.assertIn("段 3", self.shut("--ticket", four))
+        self.put(".claude/order.md", order("要る 「よし」", "要る"))
+        self.assertEqual(self.shut("--ticket", four), "")
+        self.assertIn("段 4", self.shut("--ticket", five))
+        self.put(".claude/order.md", sheet(("1", "見る", "要る"), ("2", "決める", "「それで」"), ("3", "作る", "")))
+        self.assertIn("段 1", self.shut("--ticket", three))
+
+    def test_a_remark_far_back_in_a_long_record_is_still_heard(self):
+        self.opened(sheet(*DECIDED))
+        stamp = lambda s: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() + s))
+        said = entry(type="user", timestamp=stamp(60), origin={"kind": "human"}, message={"content": "色が白一色だ"})
+        filler = entry(type="assistant", timestamp=stamp(90), message={"content": "x" * 100_000})
+        older = entry(type="assistant", timestamp="2000-01-01T00:00:00.000Z", message={"content": "y"})
+        log = self.put("log.jsonl", older + said + filler * 200)
+        call = self.launch(self.ticket("make", 3), transcript_path=str(log))
+        start = time.monotonic()
+        self.assertIn("色が白一色", self.hook(call))
+        self.assertLess(time.monotonic() - start, 0.5)
+
     def test_a_refused_launch_sent_again_is_one_cook(self):
         self.opened(sheet(*DECIDED))
         for _ in range(3):
@@ -186,7 +216,7 @@ class Openings(Kitchen):
             {"type": "attachment", "timestamp": later, "attachment": {
                 "type": "queued_command", "origin": {"kind": "task-notification"}, "prompt": "done"}},
         ]
-        log = self.put("log.jsonl", "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in lines))
+        log = self.put("log.jsonl", "".join(entry(**x) for x in lines))
         call = self.launch(self.ticket("make", 3), transcript_path=str(log))
         self.assertIn("まず設計図から", self.hook(call))
         self.assertEqual(self.hook(call), "")
