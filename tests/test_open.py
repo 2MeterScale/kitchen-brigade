@@ -26,7 +26,7 @@ ROSTER = "# 名簿\n順番の紙: order.md\n\n| 持ち場 | 役 |\n|---|---|\n| 
 def sheet(*rows, now="いまの段: 1"):
     body = "".join("| %s | %s | 仕事 %s | 印 | %s | %s |\n" % (n, kind, n, yes, "t" if kind == "見る" else "")
                    for n, kind, yes in rows)
-    return "# 順番の紙\n\n%s\n\n## 依頼主の最初の言葉\n> 鳥の図鑑を作りたい\n\n依頼主に見せた: 「よし」\n\n%s%s" % (now, HEAD, body)
+    return "# 順番の紙\n\n%s\n\n## 依頼主の最初の言葉\n> 鳥の図鑑を作りたい\n\n%s%s" % (now, HEAD, body)
 
 
 def entry(**fields):
@@ -67,11 +67,17 @@ class Kitchen(unittest.TestCase):
     def send(self, name, step):
         return self.shut("--ticket", self.ticket(name, step), "--send", name)
 
-    def hook(self, payload, raw=None):
+    def said(self, *words, **extra):
+        """A transcript holding what the client typed, long before the order sheet was touched."""
+        lines = [entry(type="user", timestamp="2000-01-01T00:00:00.000Z", origin={"kind": "human"},
+                       message={"content": w}) for w in words]
+        return self.put("said.jsonl", "".join(lines))
+
+    def hook(self, payload, raw=None, key="permissionDecisionReason"):
         r = subprocess.run([sys.executable, str(HOOK)], input=raw if raw is not None else json.dumps(payload),
                            capture_output=True, text=True, env=ENV)
         self.assertEqual(r.returncode, 0, r.stderr)
-        return json.loads(r.stdout)["hookSpecificOutput"]["permissionDecisionReason"] if r.stdout.strip() else ""
+        return json.loads(r.stdout)["hookSpecificOutput"].get(key, "") if r.stdout.strip() else ""
 
     def launch(self, ticket=None, **over):
         args = {"prompt": "do %s" % (ticket or "a thing"), "description": "cook", "model": "sonnet",
@@ -94,30 +100,112 @@ class Openings(Kitchen):
         self.put(".claude/kitchen.md", "mine\n")
         first = self.run_open("lay", self.root)
         self.assertEqual(first.returncode, 0, first.stderr)
-        for rel in ("order.md", "brigade.md", "kitchen.md", "tickets"):
-            self.assertTrue((self.root / ".claude" / rel).exists(), rel)
+        for rel in ("plan/order.md", ".claude/brigade.md", ".claude/kitchen.md", ".claude/tickets"):
+            self.assertTrue((self.root / rel).exists(), rel)
         self.assertEqual((self.root / ".claude/kitchen.md").read_text(), "mine\n")
         self.assertIn("最初の言葉", first.stdout)
         self.assertLessEqual(len(first.stdout.strip().splitlines()), 2)
         self.assertIn("いま", self.shut())
 
     def test_next_walks_the_script_one_thing_at_a_time(self):
-        order = sheet(*PLAN).replace("「よし」", "<返った言葉>")
+        order = sheet(*PLAN, now="いまの段: <番号と名>")
         self.opened(order.replace("> 鳥の図鑑を作りたい", "> <そのまま>"))
         say = lambda: self.run_open("next", self.root).stdout
         self.assertIn("最初の言葉", say())
         self.put(".claude/order.md", order.replace("仕事 3", "<段の名>"))
         self.assertIn("段を書", say())
         self.put(".claude/order.md", order)
-        self.assertIn("見せ", say())
+        self.assertIn("いまの段", say())
         self.put(".claude/order.md", sheet(*PLAN).replace("| t |", "|  |"))
         self.assertIn("見る役", say())
         self.put(".claude/order.md", sheet(*PLAN))
+        self.assertIn("見せ", say())
         self.assertIn("はい", say())
         self.put(".claude/order.md", sheet(*DECIDED))
         self.assertIn("スーシェフ", say())
         self.assertEqual(self.send("sous", None), "")
         self.assertIn("作る", say())
+
+    def test_nothing_on_the_sheet_asks_for_a_claim(self):
+        for rel in ("skills/kitchen-brigade/templates/order.md", "skills/kitchen-brigade/scripts/open.py"):
+            self.assertNotIn("依頼主に見せた", (SKILL.parents[1] / rel).read_text(encoding="utf-8"), rel)
+
+    def test_the_sheet_of_a_new_project_lies_where_the_client_can_find_it(self):
+        first = self.run_open("lay", self.root)
+        self.assertTrue((self.root / "plan/order.md").is_file(), first.stdout)
+        self.assertFalse((self.root / ".claude/order.md").exists())
+        self.assertIn(str(self.root / "plan/order.md"), first.stdout)
+
+    def test_every_refusal_names_the_sheet_it_read(self):
+        self.put(".claude/kitchen.md", "短い\n")
+        self.assertIn(str(self.root / "plan/order.md"), self.shut())
+        self.opened("# 紙\n")
+        where = str(self.root / ".claude/order.md")
+        self.assertIn(where, self.hook(self.launch()))
+        self.assertNotIn("伝票", self.hook(self.launch()))
+        self.put(".claude/order.md", sheet(*PLAN))
+        self.assertIn(where, self.shut("--ticket", self.ticket("make", 3)))
+
+    def test_a_quoted_yes_is_looked_up_in_what_the_client_typed(self):
+        self.opened(sheet(("1", "見る", ""), ("2", "決める", "「それ で」"), ("3", "作る", "")))
+        ticket = self.ticket("make", 3)
+        log = self.said("うん、それで\nお願いします")
+        self.assertEqual(self.shut("--ticket", ticket, "--transcript", log), "")
+        self.said("別の話")  # found once, never looked up again
+        self.assertEqual(self.shut("--ticket", ticket, "--transcript", log), "")
+
+    def test_a_yes_nobody_typed_is_named_once_and_then_passes(self):
+        self.opened(sheet(("1", "見る", ""), ("2", "決める", "「任せます」"), ("3", "作る", "")))
+        call = self.launch(self.ticket("make", 3), transcript_path=str(self.said("まず見せて")))
+        reason = self.hook(call)
+        self.assertIn("段 2 の「任せます」", reason)
+        self.assertIn("どこで", reason)
+        self.assertEqual(self.hook(call), "")
+
+    def test_without_a_transcript_nothing_is_looked_up(self):
+        self.opened(sheet(("1", "見る", ""), ("2", "決める", "「任せます」"), ("3", "作る", "")))
+        ticket = self.ticket("make", 3)
+        self.assertEqual(self.shut("--ticket", ticket), "")
+        self.assertIn("任せます", self.shut("--ticket", ticket, "--transcript", self.said("まず見せて")))
+
+    def test_the_clients_words_are_known_in_a_headless_record(self):
+        self.opened(sheet(("1", "見る", ""), ("2", "決める", "「任せます」"), ("3", "作る", "")))
+        headless = lambda when, text, **extra: entry(type="user", timestamp=when, promptSource="sdk",
+                                                     turnOrigin="sdk", message={"content": text}, **extra)
+        later = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() + 60))
+        log = self.put("log.jsonl", headless("2000-01-01T00:00:00.000Z", "任せます")
+                       + headless(later, "skill body", isMeta=True) + headless(later, "やっぱり青で"))
+        call = self.launch(self.ticket("make", 3), transcript_path=str(log))
+        reason = self.hook(call)
+        self.assertIn("やっぱり青で", reason)
+        self.assertNotIn("skill body", reason)
+        self.assertNotIn("任せます", reason)
+
+    def test_one_step_ahead_on_a_guess_never_two(self):
+        order = lambda three, four="": sheet(("1", "見る", ""), ("2", "決める", "「それで」"), ("3", "決める", three),
+                                             ("4", "決める", four), ("5", "作る", ""))
+        self.opened(order("仮: 寝ている", "仮: まだ寝ている"))
+        ticket = self.ticket("make", 5)
+        reason = self.shut("--ticket", ticket)
+        self.assertIn("段 3 も段 4 も仮のまま", reason)
+        for fine in (order("「よし」", "仮: 寝ている"), order("仮: 寝ている", "「よし」")):
+            self.put(".claude/order.md", fine)
+            self.assertEqual(self.shut("--ticket", ticket), "")
+
+    def test_a_cook_going_out_on_a_guess_is_told_to_say_so_once_per_step(self):
+        self.opened(sheet(("1", "見る", ""), ("2", "決める", "仮: 寝ている"), ("3", "作る", "")))
+        ticket = self.ticket("make", 3)
+        line = self.hook(self.launch(ticket), key="additionalContext")
+        self.assertIn("段 2 は仮", line)
+        self.assertIn("依頼主にそう言う", line)
+        self.assertEqual(self.hook(self.launch(ticket), key="additionalContext"), "")
+        self.assertEqual(self.hook(self.launch(ticket)), "")
+
+    def test_without_hooks_the_door_prints_the_guess(self):
+        self.opened(sheet(("1", "見る", ""), ("2", "決める", "仮: 寝ている"), ("3", "作る", "")))
+        r = self.run_open("door", self.root, "--ticket", self.ticket("make", 3), "--send", "a")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("段 2 は仮", r.stdout)
 
     def test_making_waits_for_the_decision_but_looking_never_does(self):
         self.opened(sheet(*PLAN))
@@ -163,14 +251,11 @@ class Openings(Kitchen):
         self.assertIn("色が白一色", self.hook(call))
         self.assertLess(time.monotonic() - start, 0.5)
 
-    def test_a_refused_launch_sent_again_is_one_cook(self):
+    def test_more_cooks_on_one_ticket_are_readers_and_retries(self):
         self.opened(sheet(*DECIDED))
-        for _ in range(3):
-            self.assertEqual(self.send("cook0", 3), "")
-        self.assertEqual(self.send("cook1", 3), "")
-        self.assertEqual(self.send("cook2", 3), "")
-        self.assertEqual(self.send("cook2", 3), "")
-        self.assertIn("スーシェフ", self.send("cook3", 3))
+        ticket = self.ticket("make", 3)
+        for n in range(6):
+            self.assertEqual(self.shut("--ticket", ticket, "--send", "cook%d" % n), "")
 
     def test_making_needs_a_look_and_a_decision_on_the_sheet(self):
         self.opened(sheet(("1", "作る", "")))
@@ -182,7 +267,7 @@ class Openings(Kitchen):
         self.assertIn("段:", self.shut("--ticket", ticket))
         self.assertEqual(self.shut("--ticket", ticket), "")
 
-    def test_fourth_making_cook_needs_a_sous_chef_who_was_sent(self):
+    def test_fourth_making_ticket_needs_a_sous_chef_who_was_sent(self):
         self.opened(sheet(*DECIDED), roster=ROSTER + "| まとめ役 | sous |\n")
         for n in range(3):
             self.assertEqual(self.send("cook%d" % n, 3), "")

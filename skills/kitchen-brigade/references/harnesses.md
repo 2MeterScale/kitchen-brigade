@@ -37,7 +37,8 @@ The `scripts/` (`notes.py`, `codemap.py`, `board.py`) are plain Python and run f
 
 ## The door (`scripts/open.py door`)
 - Claude Code: `hooks/kitchen-door.py` as a `PreToolUse` hook with matcher `Agent` in `settings.json` (`python3 <skill folder>/hooks/kitchen-door.py`). It stops only the chef, only in a folder with a kitchen, and lets the call through on any error of its own.
-- No hooks: whoever sends cooks runs `open.py door <project> --ticket <t> --send <name>` first, and sends only on exit 0. `--send` keeps the record the sous-chef rule counts.
+- No hooks: whoever sends cooks runs `open.py door <project> --ticket <t> --send <name>` first, and sends only on exit 0. `--send` keeps the record the sous-chef rule counts, and prints what to tell the client when the cook goes out on an assumption.
+- A quoted yes and a new remark are checked against the session record only where there is one (`--transcript`; the hook passes it). Without it the words are taken as written.
 
 ## Harness-specific notes
 - Claude Code: a definition added mid-session may not be selectable for a while; use a general-purpose agent told to read the definition and the notebook. An isolated working copy starts from the default branch, so the rules say "first move to the commit in the instruction". Agents inside a Workflow script cannot be sent messages and cannot wait on a background build.

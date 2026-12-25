@@ -49,10 +49,13 @@ def main():
     name = " ".join(str(args.get(k) or "") for k in ("name", "subagent_type", "description"))
     reasons = opener.door(*found, ticket, name, data.get("transcript_path"))
     if reasons:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                                 "permissionDecisionReason": "\n".join(reasons)}}, ensure_ascii=False))
+        answer = {"permissionDecision": "deny", "permissionDecisionReason": "\n".join(reasons)}
     else:
         opener.record(*found, name, ticket)
+        note = opener.guess_note(*found, ticket)
+        answer = {"additionalContext": note} if note else None
+    if answer:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", **answer}}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
