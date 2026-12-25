@@ -16,7 +16,9 @@ The skill text is written in Japanese, with a glossary of the kitchen terms at i
   - `notes.py` - notebooks as an index plus one note per topic (`recall`, `show`, `add [--source]`, `split`, `stats [--unused DAYS]`; pulled notes are logged to `cache/recall-log.tsv`). The notes folder opens as an Obsidian vault.
   - `notesplit.py`, `textrank.py`, `kitchen_dir.py` - used by `notes.py` and `codemap.py`.
   - `codemap.py` - where a declaration is and which lines it spans, so agents read a range, not a whole file (Swift out of the box; add a regular expression for other languages).
+  - `open.py` - opening a kitchen: `lay` puts the starting papers, `next` says the one thing to do now, `door` says why an agent may not be sent yet (no order sheet, making before deciding, no sous-chef by the fourth maker).
   - `board.py` - a harness-neutral board: keeps `board.json`, renders `board.md` and a standalone `board.html`.
+- `skills/kitchen-brigade/hooks/kitchen-door.py` - optional Claude Code hook that runs the door before an agent is launched. `tests/test_open.py` replays the openings the rules come from.
 
 Scripts find their folder by themselves (the first of `.claude`, `.agents`, `.codex`, `.gemini`, `.opencode` that has `agent-memory/`); force it with `KITCHEN_DIR`, and the project root with `KITCHEN_ROOT`.
 

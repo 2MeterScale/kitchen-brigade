@@ -35,6 +35,10 @@ The `scripts/` (`notes.py`, `codemap.py`, `board.py`) are plain Python and run f
 - No timer: do loosening, retrospective and cleaning at each natural break (after a return, before a hand-off, at the start of a session). Cleaning is a script, so OS cron can run `sweep.py --apply` alone; loosening and retrospective need an agent, so cron must call the harness's non-interactive command with the prompt from SKILL.md's section.
 - No live board: `board.py`, as in `references/board.md`.
 
+## The door (`scripts/open.py door`)
+- Claude Code: `hooks/kitchen-door.py` as a `PreToolUse` hook with matcher `Agent` in `settings.json` (`python3 <skill folder>/hooks/kitchen-door.py`). It stops only the chef, only in a folder with a kitchen, and lets the call through on any error of its own.
+- No hooks: whoever sends cooks runs `open.py door <project> --ticket <t> --send <name>` first, and sends only on exit 0. `--send` keeps the record the sous-chef rule counts.
+
 ## Harness-specific notes
 - Claude Code: a definition added mid-session may not be selectable for a while; use a general-purpose agent told to read the definition and the notebook. An isolated working copy starts from the default branch, so the rules say "first move to the commit in the instruction". Agents inside a Workflow script cannot be sent messages and cannot wait on a background build.
 - Codex: the notes above are from the subagents page; read it for concurrency limits before a wave of more than a few agents.
