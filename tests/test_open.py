@@ -122,6 +122,26 @@ class Openings(Kitchen):
         self.put(".claude/order.md", sheet(("1", "見る", ""), ("2", "決める", "仮: 依頼主は寝ている"), ("3", "作る", "")))
         self.assertEqual(self.shut("--ticket", self.ticket("make", 3)), "")
 
+    def test_only_the_clients_words_or_a_stated_assumption_count_as_a_yes(self):
+        ticket = self.ticket("make", 3)
+        look_decide_make = lambda yes: sheet(("1", "見る", ""), ("2", "決める", yes), ("3", "作る", ""))
+        self.opened(look_decide_make(""))
+        for no in ("10:40 に聞いた。返事待ち", "まだ", "要る", "要らない", "済み", "「」"):
+            self.put(".claude/order.md", look_decide_make(no))
+            self.assertIn("段 2", self.shut("--ticket", ticket), no)
+        for yes in ("10:17「これにした」", '"go ahead"', "仮: 寝ている", "仮：急ぎ"):
+            self.put(".claude/order.md", look_decide_make(yes))
+            self.assertEqual(self.shut("--ticket", ticket), "", yes)
+
+    def test_a_refused_launch_sent_again_is_one_cook(self):
+        self.opened(sheet(*DECIDED))
+        for _ in range(3):
+            self.assertEqual(self.send("cook0", 3), "")
+        self.assertEqual(self.send("cook1", 3), "")
+        self.assertEqual(self.send("cook2", 3), "")
+        self.assertEqual(self.send("cook2", 3), "")
+        self.assertIn("スーシェフ", self.send("cook3", 3))
+
     def test_making_needs_a_look_and_a_decision_on_the_sheet(self):
         self.opened(sheet(("1", "作る", "")))
         self.assertIn("見る", self.shut("--ticket", self.ticket("make", 1)))
@@ -177,9 +197,10 @@ class Openings(Kitchen):
         self.assertEqual(self.shut("--ticket", self.ticket("bones", 4)), "")
         self.assertIn("段 4", self.shut("--ticket", self.ticket("paint", 5)))
 
-    def test_grown_kitchen_without_kinds_only_needs_the_now_line(self):
+    def test_grown_kitchen_without_kinds_needs_the_now_line_and_hears_of_swollen_rules(self):
         self.put("docs/now/order.md", "# The order now\n\n## Spine\n1. a\n")
         self.opened(roster="順番の紙: `docs/now/order.md`\n", rules="x" * 20000)
+        self.assertIn("KB", self.send("cook0", None))
         for n in range(6):
             self.assertEqual(self.send("cook%d" % n, None), "")
 

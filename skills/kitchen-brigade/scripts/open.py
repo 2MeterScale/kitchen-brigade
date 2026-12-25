@@ -24,7 +24,7 @@ from kitchen_dir import find_kitchen_dir  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 KINDS = {"見る": "look", "決める": "decide", "作る": "make", "look": "look", "decide": "decide", "make": "make"}
-NO_YES = ("", "-", "—", "要る", "未")
+YES = re.compile(r"""「[^」]+」|"[^"]+"|^仮\s*[:：]""")  # the client's words, or a stated assumption
 NOW = re.compile(r"(いまの段|いま|\bnow)\s*[:：]\s*[^<\s*]|^#.*\bnow\b", re.I | re.M)
 SOUS = re.compile(r"(?<![a-z])sous(?![a-z])|スーシェフ", re.I)
 RULES_LIMIT, KB = 7 * 1024, 1024
@@ -69,7 +69,7 @@ def rows(sheet):
 
 
 def has_yes(row):
-    return row["yes"] not in NO_YES and not row["yes"].startswith("<")
+    return bool(YES.search(row["yes"]))
 
 
 def step_of(ticket):
@@ -121,8 +121,8 @@ def remarks_since(transcript, since):
     return out
 
 
-def once(kitchen, sheet, transcript):
-    """Rules 4 and 5: said once, then the same call goes through."""
+def once(kitchen, sheet, transcript, kinds):
+    """Rules 4 and 5 (5 only where the sheet has kinds): said once, then the same call goes through."""
     path = cache(kitchen) / "door.json"
     said = json.loads(read(path) or "{}")
     now, reasons = dict(said), []
@@ -131,7 +131,7 @@ def once(kitchen, sheet, transcript):
     if level > said.get("rules", 0):
         reasons.append("共通の決まりが %.1f KB（目安は 7 KB）。足す前に、経緯を札へ移す。" % (size / KB))
         now["rules"] = level
-    new = remarks_since(transcript, max(sheet.stat().st_mtime, said.get("remark", 0)))
+    new = remarks_since(transcript, max(sheet.stat().st_mtime, said.get("remark", 0))) if kinds else []
     if new:
         first = new[0][1][:30]
         reasons.append("順番の紙の後に依頼主の一言がある（「%s」ほか %d 件）。どの段の話かを紙に入れてから。" % (first, len(new) - 1))
@@ -150,9 +150,9 @@ def door(root, kitchen, ticket=None, name="", transcript=None):
     if not NOW.search(text):
         return ["順番の紙に「いまの段: …」の行が無い。いまどの段かを書いてから役を立てる。"]
     table = rows(text)
-    if not table or not ticket or not ticket.is_file():
+    if not ticket or not ticket.is_file():
         return []
-    if not SOUS.search(name + " " + ticket.stem):
+    if table and not SOUS.search(name + " " + ticket.stem):
         step = step_of(ticket)
         at = next((i for i, r in enumerate(table) if r["step"] == step), None)
         if at is None:
@@ -164,19 +164,23 @@ def door(root, kitchen, ticket=None, name="", transcript=None):
             before = table[:at]
             waiting = [r["step"] for r in before if r["kind"] == "decide" and not has_yes(r)]
             if waiting:
-                return ["段 %s の「はい」がまだ無いので、段 %s は作れない。取るか、欄に「仮: 訳」を書く。" % (waiting[0], step)]
+                return ["段 %s の「はい」がまだ無いので、段 %s は作れない。依頼主の言葉を「」で欄に写すか、`仮: 訳` を書く。" % (waiting[0], step)]
             if not {"look", "decide"} <= {r["kind"] for r in before}:
                 return ["段 %s の前に、見る段と決める段が紙に無い。" % step]
-            making = sum(1 for r in sent(kitchen) if len(r) > 2 and r[2] == "make")
-            if making >= 3 and not sous_settled(kitchen):
+            others = {(r[1], r[4]) for r in sent(kitchen) if len(r) > 4 and r[2] == "make"} - {(flat(name), flat(ticket))}
+            if len(others) >= 3 and not sous_settled(kitchen):
                 return ["作る役の四人目の前に、スーシェフを出す（名簿に名があるだけでは足りない。置かないなら名簿に `置かない: 訳`）。"]
-    return once(kitchen, sheet, transcript)
+    return once(kitchen, sheet, transcript, bool(table))
+
+
+def flat(value):
+    return " ".join(str(value).split())
 
 
 def record(root, kitchen, name, ticket=None):
     step = step_of(ticket)
     kind = next((r["kind"] for r in rows(read(sheet_path(root, kitchen))) if r["step"] == step), "")
-    clean = [" ".join(str(v).split()) for v in (name, kind, step, ticket or "")]
+    clean = [flat(v) for v in (name, kind, step, ticket or "")]
     with (cache(kitchen) / "sent.tsv").open("a", encoding="utf-8") as f:
         f.write("\t".join([time.strftime("%F %T"), *clean]) + "\n")
 
@@ -200,7 +204,7 @@ def next_step(root, kitchen):
         return "見る役を出す（段 %s の伝票を書き、紙の伝票の欄に名を入れる）。" % look["step"]
     open_yes = next((r for r in table if r["kind"] == "decide" and not has_yes(r)), None)
     if open_yes:
-        return "段 %s を決めて、依頼主の「はい」を取り、欄に言葉を写す（待てないなら「仮: 訳」）。" % open_yes["step"]
+        return "段 %s を決めて、依頼主の「はい」を取り、欄に言葉を「」で写す（待てないなら `仮: 訳`）。" % open_yes["step"]
     if not sous_settled(kitchen):
         return "スーシェフを出す（置かないなら名簿に `置かない: 訳`）。"
     return "作る役を出す。伝票の状態の行に `段: N`、紙の「いまの段:」をそこへ。"
